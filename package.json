@@ -14,7 +14,8 @@
     "start": "node utils/webserver.js",
     "test": "node --no-warnings --test test/*.test.mjs",
     "prettier": "prettier --write '**/*.{js,jsx,ts,tsx,json,css,scss,md}'",
-    "pack:firefox": "node utils/pack.firefox.js"
+    "pack:firefox": "node utils/pack.firefox.js",
+    "pack:linux": "bash utils/pack.linux.sh"
   },
   "dependencies": {
     "@ant-design/icons": "^6.3.2",

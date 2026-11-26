@@ -2,6 +2,8 @@
 
 # Extension Manager
 
+> **Fork with a Firefox/LibreWolf port.** Linux installation in [README.es.md](README.es.md).
+
 [![release](https://img.shields.io/github/v/release/JasonGrass/auto-extension-manager?style=for-the-badge)](https://github.com/JasonGrass/auto-extension-manager/releases)
 
 [![chrome-web-store](https://img.shields.io/chrome-web-store/v/efajbgpnlnobnkgdcgcnclngeolnmggp?style=for-the-badge)](https://chrome.google.com/webstore/detail/extension-manager/efajbgpnlnobnkgdcgcnclngeolnmggp)
