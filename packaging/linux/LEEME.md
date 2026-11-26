@@ -19,10 +19,26 @@ extensión se instala pero los interruptores fallan. No hay forma de evitar este
 ## Instalar
 
 ```sh
-unzip extension-manager-linux-0.6.5.1.zip
-cd extension-manager-linux-0.6.5.1
-sudo bash instalar.sh
+unzip extension-manager-linux-0.6.5.1-r2.zip
+cd extension-manager-linux-0.6.5.1-r2
+sudo bash extension-manager.sh
 ```
+
+Se abre un menú:
+
+```
+1  Instalar / reinstalar
+2  Comprobar estado
+3  Reparar política
+4  Desinstalar
+5  Ayuda y pasos siguientes
+6  Salir
+```
+
+- Flechas o `j`/`k` para moverte, `Enter` para elegir, números como atajo y `q` para salir.
+- El menú detecta los navegadores, enseña el estado y solo pide confirmación antes de reinstalar o
+  desinstalar.
+- Si el terminal es estrecho, se compacta; si no hay terminal, usa el modo texto de abajo.
 
 El instalador:
 
@@ -31,7 +47,7 @@ El instalador:
 3. Añade la entrada a `<navegador>/distribution/policies.json` sin tocar el resto de políticas.
 4. Desvía ese fichero con `dpkg-divert` para que la próxima actualización del navegador no borre la
    entrada (el paquete escribirá en `policies.json.distrib`).
-5. Guarda el estado para poder desinstalar limpio.
+5. Guarda el estado para poder comprobar y desinstalar limpiamente.
 
 Después, **cierra el navegador por completo y vuelve a abrirlo**. Comprueba:
 
@@ -40,37 +56,50 @@ Después, **cierra el navegador por completo y vuelve a abrirlo**. Comprueba:
 - Un interruptor de otra extensión debe funcionar.
 
 Si el instalador dice que existe `/etc/firefox/policies/policies.json`, ese fichero tiene prioridad
-sobre los de cada navegador. Vacíalo o ejecuta `sudo bash instalar.sh --system` para fusionar ahí.
+sobre los de cada navegador. Vacíalo o ejecuta `sudo bash extension-manager.sh --system` para
+fusionar ahí.
+
+## Iconos
+
+- La extensión no puede leer los logos de otras extensiones. En **Gestión**, el botón
+  **«Official icons»** pide permiso a `addons.mozilla.org` y descarga los oficiales. Es opcional.
+- Sin permiso se usa la letra inicial; también puedes poner un icono manual por extensión (botón de
+  imagen, PNG/JPEG/WebP/GIF, guardado local).
+- Los addons *unlisted* no tienen logo público y se quedan con la letra.
+- Si reinstalas la extensión, hay que volver a conceder el permiso de AMO.
 
 ## Actualizar
 
-1. Descarga el zip nuevo y ejecuta `sudo bash instalar.sh`.
-2. Reinicia el navegador.
+1. Descarga el zip nuevo y ejecuta `sudo bash extension-manager.sh`.
+2. Elige **Instalar / reinstalar** y reinicia el navegador.
 
 La política no hay que tocarla: la entrada sobrevive a las actualizaciones del navegador gracias a
-`dpkg-divert`. Si LibreWolf cambia sus políticas por defecto, `--check` lo avisa y `--refresh` las
-incorpora:
+`dpkg-divert`. Si LibreWolf cambia sus políticas por defecto, el menú lo marca como aviso:
 
 ```sh
-bash instalar.sh --check
-sudo bash instalar.sh --refresh
+bash extension-manager.sh --check
+sudo bash extension-manager.sh --refresh
 ```
 
 ## Desinstalar
 
+En el menú, opción **4** (o `sudo bash extension-manager.sh --uninstall`). Después:
+
+1. Reinicia el navegador.
+2. Quita **Extension Manager** desde `about:addons`.
+
+El desinstalador restaura el fichero original del paquete.
+
+## Modo texto (scripts)
+
 ```sh
-sudo bash desinstalar.sh
+bash extension-manager.sh --check
+sudo bash extension-manager.sh --install
+sudo bash extension-manager.sh --refresh
+sudo bash extension-manager.sh --uninstall
+sudo bash extension-manager.sh --dry-run
+bash extension-manager.sh --help
 ```
-
-Reinicia el navegador y quita **Extension Manager** desde `about:addons`. El desinstalador restaura
-el fichero original del paquete.
-
-## Iconos
-
-- Botón **«Official icons»** en Gestión: pide permiso para consultar `addons.mozilla.org` y descarga
-  los logos oficiales. Es opcional; sin permiso se usa la letra inicial.
-- Botón de imagen por extensión: asigna un icono manual (PNG/JPEG/WebP/GIF, 64×64, guardado local).
-- Las extensiones *unlisted* (no publicadas en AMO) no tienen logo público y se quedan con la letra.
 
 ## Qué no hace
 
@@ -78,8 +107,6 @@ el fichero original del paquete.
   versión deb o el tarball.
 - **Chrome/Edge**: este instalador es solo para navegadores Gecko.
 - No desactiva la verificación de firmas: el XPI ya está firmado por Mozilla (canal *unlisted*).
-- No hay actualizaciones automáticas desde AMO: actualizar es volver a ejecutar el instalador con el
-  XPI nuevo.
 
 ## Seguridad y licencia
 

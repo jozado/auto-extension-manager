@@ -26,13 +26,16 @@ if not any(n.startswith("META-INF/") and n.endswith((".rsa", "cose.sig")) for n 
 print(f"XPI {version} firmado")
 PY
 
-OUT="zip/extension-manager-linux-$VERSION"
-ARCHIVE="zip/extension-manager-linux-$VERSION.zip"
+REV=${INSTALLER_REV:-}
+SUFFIX=""
+[ -n "$REV" ] && SUFFIX="-$REV"
+OUT="zip/extension-manager-linux-$VERSION$SUFFIX"
+ARCHIVE="zip/extension-manager-linux-$VERSION$SUFFIX.zip"
 rm -rf "$OUT" "$ARCHIVE"
 mkdir -p "$OUT/fuente"
 
-cp -a packaging/linux/instalar.sh packaging/linux/desinstalar.sh packaging/linux/LEEME.md "$OUT/"
-chmod +x "$OUT/instalar.sh" "$OUT/desinstalar.sh"
+cp -a packaging/linux/extension-manager.sh packaging/linux/LEEME.md "$OUT/"
+chmod +x "$OUT/extension-manager.sh"
 cp -a "$XPI" "$OUT/"
 
 for item in src utils test docs package.json package-lock.json webpack.config.js \

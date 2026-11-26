@@ -23,10 +23,13 @@ Descarga el zip desde [Releases](../../releases) y sigue
 [`packaging/linux/LEEME.md`](packaging/linux/LEEME.md):
 
 ```sh
-unzip extension-manager-linux-0.6.5.1.zip
-cd extension-manager-linux-0.6.5.1
-sudo bash instalar.sh
+unzip extension-manager-linux-0.6.5.1-r2.zip
+cd extension-manager-linux-0.6.5.1-r2
+sudo bash extension-manager.sh
 ```
+
+Se abre un menú para instalar/reinstalar, comprobar el estado, reparar la política, desinstalar y
+leer la ayuda con los pasos posteriores (incluido el permiso de iconos de AMO).
 
 Requiere un navegador Gecko nativo (LibreWolf, Firefox, Firefox ESR, Waterfox o Floorp) **140+** y
 `sudo`. La política es obligatoria: Firefox no permite `management.setEnabled()` sobre otras

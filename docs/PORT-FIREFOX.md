@@ -78,6 +78,11 @@ compara el hash de `.distrib` y avisa si el navegador los cambió.
 El instalador también sirve para Firefox, ESR, Waterfox y Floorp: si el fichero no pertenece a
 ningún paquete, lo escribe sin desviar nada.
 
+```sh
+sudo bash packaging/linux/extension-manager.sh   # menú
+sudo bash packaging/linux/extension-manager.sh --check
+```
+
 ## 4. Compilar, firmar y publicar
 
 ```sh
@@ -92,7 +97,7 @@ Publicar una versión:
 
 1. Subir `version` en `package.json` (la misma versión no se reinstala).
 2. `npm run build:firefox`.
-3. `rm -f amo-sources.zip && zip -qr amo-sources.zip src public utils test webpack.config.js package.json package-lock.json README.md LICENSE`.
+3. `rm -f amo-sources.zip && zip -qr amo-sources.zip src utils test docs packaging webpack.config.js tsconfig.json package.json package-lock.json README.md README.en.md README.es.md LICENSE`.
 4. Firmar en AMO, canal *unlisted*:
 
    ```sh
@@ -102,7 +107,9 @@ Publicar una versión:
    ```
 
 5. Copiar el XPI firmado a `extension-manager-firefox.xpi` y empaquetar el zip para Linux con
-   `npm run pack:linux`.
+   `npm run pack:linux`. Si solo cambia el instalador (como r2), usa
+   `INSTALLER_REV=r2 npm run pack:linux`: el XPI no se vuelve a firmar y el zip se llama
+   `extension-manager-linux-<versión>-r2.zip`.
 
 `npm run pack:firefox` existe, pero **no** se usa: empaquetaría `build/` sin firmar. Las credenciales
 de AMO van en `.amo-api`, que no se versiona; el revisor necesita `amo-sources.zip` porque el código
@@ -126,8 +133,8 @@ sale minificado.
 | `src/storage/utils/LargeSyncStorage.js` | Arreglo del guardado (§7) |
 | `src/storage/sync/options-storage.js` | Cola de escritura y errores propagados |
 | `test/largeSyncResilience.test.mjs` | Regresión del guardado |
-| `packaging/linux/` | Instalador, desinstalador y guía |
-| `utils/pack.linux.sh` | Zip para compartir (XPI + instalador + fuente) |
+| `packaging/linux/` | Menú TUI: instalar, comprobar, reparar y desinstalar |
+| `utils/pack.linux.sh` | Zip para compartir (XPI + instalador + fuente), con `INSTALLER_REV` opcional |
 
 ## 6. Limitaciones
 

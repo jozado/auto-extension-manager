@@ -14,7 +14,7 @@ import { dirname, join } from "node:path"
 import { fileURLToPath } from "node:url"
 
 const REPO = join(dirname(fileURLToPath(import.meta.url)), "..")
-const SCRIPT = join(REPO, "packaging/linux/instalar.sh")
+const SCRIPT = join(REPO, "packaging/linux/extension-manager.sh")
 const ID = "extension-manager@pepe.local"
 
 const DEFAULT_POLICY = JSON.stringify(
@@ -194,4 +194,22 @@ test("rechaza un XPI sin firma", (t) => {
   const result = run(root, ["--xpi", xpi])
   assert.equal(result.status, 1)
   assert.match(result.stderr, /no está firmado/)
+})
+
+test("el menú TUI arranca, muestra la comprobación y sale con q", (t) => {
+  if (spawnSync("script", ["-V"]).status !== 0) {
+    t.skip("script (util-linux) no disponible")
+    return
+  }
+  const { root, xpi } = fixture(t)
+  assert.equal(run(root, ["--xpi", xpi]).status, 0)
+
+  const result = spawnSync(
+    "script",
+    ["-qec", `bash ${SCRIPT} --tui --root ${root} --xpi ${xpi}`, "/dev/null"],
+    { input: "2\nqq", encoding: "utf8", timeout: 20000 },
+  )
+  assert.equal(result.status, 0, result.stderr)
+  assert.match(result.stdout, /EXTENSION MANAGER/)
+  assert.match(result.stdout, /Comprobación/)
 })
