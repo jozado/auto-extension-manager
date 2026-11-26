@@ -14,9 +14,11 @@ function largeSync() {
   }
   var chromeSync = chrome.storage.sync
 
+  // Firefox no expone siempre estas constantes en el objeto de la API; si faltan,
+  // calculateMaxLength da NaN, el bucle corta y se guarda un fragmento vacío.
   var keyPrefix = "LS",
-    maxBytes = chromeSync.QUOTA_BYTES,
-    maxBytesPerKey = chromeSync.QUOTA_BYTES_PER_ITEM,
+    maxBytes = chromeSync.QUOTA_BYTES || 102400,
+    maxBytesPerKey = chromeSync.QUOTA_BYTES_PER_ITEM || 8192,
     version = API_VERSION
 
   function split(obj, maxLength) {
@@ -29,7 +31,10 @@ function largeSync() {
     for (var i = 0; i < keys.length; i++) {
       var key = keys[i]
       if (obj.hasOwnProperty(key)) {
-        var str = LZString.compressToBase64(JSON.stringify(obj[key]))
+        var json = JSON.stringify(obj[key])
+        // Un valor undefined no se puede reconstruir y deja un fragmento vacío.
+        if (json === undefined) continue
+        var str = LZString.compressToBase64(json)
         var max = calculateMaxLength(key, maxLength)
         var j = 0
 
@@ -58,14 +63,27 @@ function largeSync() {
       var rejoined = "",
         meta = splitObjects[getStorageKey(key, "meta")]
 
-      if (meta !== "undefined") {
-        for (var j = 0; j < meta.max; j++) {
-          if (typeof splitObjects[getStorageKey(key, j)] === "undefined") {
-            throw Error("[largeSync] - partial string missing, object cannot be reconstructed.")
-          }
-          rejoined += splitObjects[getStorageKey(key, j)]
+      if (meta === undefined) continue
+
+      var missing = false
+      for (var j = 0; j < meta.max; j++) {
+        var part = splitObjects[getStorageKey(key, j)]
+        if (typeof part === "undefined") {
+          missing = true
+          break
         }
+        rejoined += part
+      }
+      if (missing) {
+        // Un guardado anterior a medias no puede reconstruirse: se descarta solo
+        // esta configuración en lugar de romper toda la extensión.
+        console.error('[largeSync] - fragmento perdido en "' + key + '", se descarta')
+        continue
+      }
+      try {
         ret[key] = JSON.parse(LZString.decompressFromBase64(rejoined))
+      } catch (error) {
+        console.error('[largeSync] - no se pudo reconstruir "' + key + '", se descarta', error)
       }
     }
     return ret
@@ -144,10 +162,28 @@ function largeSync() {
       }
     })
   }
+  function callApi(method, arg) {
+    return new Promise(function (resolve, reject) {
+      method.call(chromeSync, arg, function (result) {
+        var error = chrome.runtime.lastError
+        if (error) reject(new Error(error.message))
+        else resolve(result)
+      })
+    })
+  }
+
   function set(items, callback) {
+    var done = function (error) {
+      if (typeof callback === "function") callback(undefined, error)
+    }
     if (items === null || typeof items === "string" || items.constructor.name === "Array") {
       // will throw error from "extensions::schemaUtils"
-      chromeSync.set(items, callback)
+      callApi(chromeSync.set, items).then(
+        function () {
+          done()
+        },
+        done
+      )
     } else {
       var splitItems = split(items, maxBytesPerKey)
 
@@ -157,9 +193,16 @@ function largeSync() {
         return splitKeys.indexOf(x) < 0
       })
 
-      // Queue cleanup before the write; later writers may need these chunk keys.
-      chromeSync.remove(removeKeys)
-      chromeSync.set(splitItems, callback)
+      // La limpieza debe terminar antes de escribir: si se solapan, puede borrar
+      // fragmentos recién escritos por otra escritura y dejar el dato irrecuperable.
+      var cleanup = removeKeys.length ? callApi(chromeSync.remove, removeKeys) : Promise.resolve()
+      cleanup
+        .then(function () {
+          return callApi(chromeSync.set, splitItems)
+        })
+        .then(function () {
+          done()
+        }, done)
     }
   }
   function remove(keys, callback) {

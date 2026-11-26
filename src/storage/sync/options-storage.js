@@ -21,6 +21,14 @@ const OptionsStorage = new OptionsSync({
   }
 })
 
+let writeQueue = Promise.resolve()
+
+function enqueueWrite(task) {
+  const run = writeQueue.then(task, task)
+  writeQueue = run.catch(() => {})
+  return run
+}
+
 class ChromeSyncStorage {
   /**
    * 获取全部的配置数据
@@ -47,12 +55,27 @@ class ChromeSyncStorage {
    * 设置配置项
    */
   async set(options) {
-    return new Promise((resolve, reject) => {
-      largeSync.set(options, () => {
-        if (chrome.runtime.lastError) reject(new Error(chrome.runtime.lastError.message))
-        else resolve()
-      })
-    })
+    // Firefox no encola por sí solo las operaciones de storage: dos guardados
+    // simultáneos se pisan y dejan fragmentos incoherentes.
+    return enqueueWrite(
+      () =>
+        new Promise((resolve, reject) => {
+          largeSync.set(options, (_items, error) => {
+            if (error) {
+              reject(error)
+            } else if (chrome.runtime.lastError) {
+              reject(new Error(chrome.runtime.lastError.message))
+            } else {
+              resolve()
+            }
+          })
+        })
+    )
+  }
+
+  /** Espera a que terminen los guardados en curso. */
+  flush() {
+    return writeQueue
   }
 }
 
@@ -182,6 +205,7 @@ export const SyncOptionsStorage = {
    * 覆盖式更新所有配置
    */
   async setAll(options) {
+    await LargeSyncStorage.flush()
     await chrome.storage.sync.clear()
     options.groups = strCompress.compress(options.groups)
     options.management = strCompress.compress(options.management)
@@ -191,6 +215,7 @@ export const SyncOptionsStorage = {
   },
 
   async clearAll() {
+    await LargeSyncStorage.flush()
     await chrome.storage.sync.clear()
     await finishWrite(true)
   }

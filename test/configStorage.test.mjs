@@ -147,9 +147,8 @@ test("cache failures never prevent refreshing a committed save, import or reset"
   }
 })
 
-test("overlapping short and chunked writes never delete chunks of the newer value", () => {
-  const operations = [],
-    data = {}
+test("overlapping short and chunked writes never delete chunks of the newer value", async () => {
+  const data = {}
   const chrome = {
     runtime: {},
     storage: {
@@ -157,13 +156,13 @@ test("overlapping short and chunked writes never delete chunks of the newer valu
         QUOTA_BYTES: 102400,
         QUOTA_BYTES_PER_ITEM: 200,
         set(items, callback) {
-          operations.push(() => {
+          queueMicrotask(() => {
             Object.assign(data, items)
             callback?.()
           })
         },
         remove(keys, callback) {
-          operations.push(() => {
+          queueMicrotask(() => {
             for (const key of keys) delete data[key]
             callback?.()
           })
@@ -176,9 +175,15 @@ test("overlapping short and chunked writes never delete chunks of the newer valu
   }
   const api = createSourceLoader({}, { chrome })("src/storage/utils/LargeSyncStorage.js").default
   const large = Array.from({ length: 500 }, (_, i) => `extension-${i}-${i * 7919}`)
-  api.set({ ruleConfig: ["small"] }, () => {})
-  api.set({ ruleConfig: large }, () => {})
-  while (operations.length) operations.shift()()
+  const write = (value) =>
+    new Promise((resolve, reject) => {
+      api.set({ ruleConfig: value }, (_items, error) => (error ? reject(error) : resolve()))
+    })
+
+  // La segunda escritura se lanza sin esperar a la primera: deben serializarse.
+  void write(["small"])
+  await write(large)
+
   let actual, error
   api.get(["ruleConfig"], (value, failure) => {
     actual = value
