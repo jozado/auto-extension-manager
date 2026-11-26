@@ -14,7 +14,8 @@ import classNames from "classnames"
 import "./ExtensionListItem.css"
 
 import { ManualEnableCounter } from ".../storage/local/ManualEnableCounter"
-import { getHomepageUrl, getOriginSettingUrl } from ".../utils/extensionHelper.js"
+import { isFirefoxPackage } from ".../utils/channelHelper"
+import { getHomepageUrl, getOriginSettingUrl, uninstallExtension } from ".../utils/extensionHelper.js"
 import { getLang } from ".../utils/utils"
 import { isStringEmpty } from ".../utils/utils.js"
 import { useExtensionItemPin } from "../../hooks/useExtensionItemPin"
@@ -73,7 +74,7 @@ const ExtensionListItem = memo(({ item, enabled, isTop, options, onItemEnableCha
   }
 
   const confirmDeleteExtension = (e, item) => {
-    chrome.management.uninstall(item.id)
+    uninstallExtension(item.id)
     setIsInteractive(false)
     setIsHover(false)
   }
@@ -177,11 +178,14 @@ const ExtensionListItem = memo(({ item, enabled, isTop, options, onItemEnableCha
             <Button type="text" icon={<DeleteOutlined />} />
           </Popconfirm> */}
 
-          <Button
-            type="text"
-            icon={<DeleteOutlined />}
-            onClick={(e) => confirmDeleteExtension(e, item)}
-          />
+          {/* Firefox no permite desinstalar ni abrir about:addons desde otra extensión. */}
+          {!isFirefoxPackage() && (
+            <Button
+              type="text"
+              icon={<DeleteOutlined />}
+              onClick={(e) => confirmDeleteExtension(e, item)}
+            />
+          )}
 
           <Button
             disabled={!existHomePage}
@@ -190,10 +194,12 @@ const ExtensionListItem = memo(({ item, enabled, isTop, options, onItemEnableCha
             onClick={(e) => handleHomeButtonClick(e, item)}
           />
 
-          <Button
-            type="text"
-            icon={<ToolOutlined />}
-            onClick={(e) => handleOriginSettingButtonClick(e, item)}></Button>
+          {!isFirefoxPackage() && (
+            <Button
+              type="text"
+              icon={<ToolOutlined />}
+              onClick={(e) => handleOriginSettingButtonClick(e, item)}></Button>
+          )}
         </div>
       )
     }

@@ -70,7 +70,8 @@ export const attachCachedExtensionIcons = async <T extends chrome.management.Ext
         cached.state === "uninstall" ||
         !cached.iconSource ||
         cached.iconCacheVersion !== EXTENSION_ICON_CACHE_VERSION ||
-        cached.version !== extension.version
+        // 用户手动图标与扩展版本无关，升级后仍然有效。
+        (cached.iconSource !== "custom" && cached.version !== extension.version)
       ) {
         return extension
       }
@@ -93,7 +94,8 @@ export function mergeCachedExtensionIcons<T extends chrome.management.ExtensionI
   let changed = false
   const result = current.map((extension) => {
     const update = byId.get(extension.id)
-    if (!update?.icon || update.version !== extension.version) return extension
+    if (!update?.icon || (update.iconSource !== "custom" && update.version !== extension.version))
+      return extension
     const iconFields = {
       icon: update.icon,
       iconSource: update.iconSource,

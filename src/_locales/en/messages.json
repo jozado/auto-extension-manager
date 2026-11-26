@@ -239,6 +239,30 @@
   "management_show_more_detail": {
     "message": "Show more details"
   },
+  "management_change_icon": {
+    "message": "Change icon"
+  },
+  "management_restore_icon": {
+    "message": "Restore automatic icon"
+  },
+  "management_icon_updated": {
+    "message": "Icon updated"
+  },
+  "management_icon_update_failed": {
+    "message": "Could not use that image (PNG, JPEG, WebP or GIF up to 2 MB)"
+  },
+  "management_official_icons": {
+    "message": "Official icons"
+  },
+  "management_official_icons_done": {
+    "message": "Icons updated from AMO"
+  },
+  "management_official_icons_denied": {
+    "message": "Permission denied, icons stay as letters"
+  },
+  "management_official_icons_failed": {
+    "message": "Could not fetch icons from AMO"
+  },
   "alias_exist": {
     "message": "Has alias"
   },

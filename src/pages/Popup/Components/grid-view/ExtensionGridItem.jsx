@@ -12,8 +12,8 @@ import { Popconfirm, Space, message } from "antd"
 import classNames from "classnames"
 
 import { ManualEnableCounter } from ".../storage/local/ManualEnableCounter"
-import { isDevRuntime } from ".../utils/channelHelper"
-import { getHomepageUrl, getOriginSettingUrl } from ".../utils/extensionHelper.js"
+import { isDevRuntime, isFirefoxPackage } from ".../utils/channelHelper"
+import { getHomepageUrl, getOriginSettingUrl, uninstallExtension } from ".../utils/extensionHelper.js"
 import { getLang } from ".../utils/utils"
 import { isStringEmpty } from ".../utils/utils.js"
 import { useExtensionItemPin } from "../../hooks/useExtensionItemPin"
@@ -210,7 +210,7 @@ const ExtensionGridItem = memo(({ item, options, enabled, onItemMove }) => {
    * 删除扩展
    */
   const confirmDeleteExtension = (e, item) => {
-    chrome.management.uninstall(item.id)
+    uninstallExtension(item.id)
     setIsMouseEnter(false)
   }
 
@@ -334,9 +334,12 @@ const ExtensionGridItem = memo(({ item, options, enabled, onItemMove }) => {
               <DeleteOutlined />
             </Space>
           </Popconfirm> */}
-          <Space className="operation-menu-item" onClick={(e) => confirmDeleteExtension(e, item)}>
-            <DeleteOutlined />
-          </Space>
+          {/* Firefox no permite desinstalar ni abrir about:addons desde otra extensión. */}
+          {!isFirefoxPackage() && (
+            <Space className="operation-menu-item" onClick={(e) => confirmDeleteExtension(e, item)}>
+              <DeleteOutlined />
+            </Space>
+          )}
           <Space
             className={classNames({
               "operation-menu-item-disabled": !existHomePage,
@@ -345,11 +348,13 @@ const ExtensionGridItem = memo(({ item, options, enabled, onItemMove }) => {
             onClick={(e) => handleHomeButtonClick(e, item)}>
             <HomeOutlined />
           </Space>
-          <Space
-            className="operation-menu-item"
-            onClick={(e) => handleOriginSettingButtonClick(e, item)}>
-            <ToolOutlined />
-          </Space>
+          {!isFirefoxPackage() && (
+            <Space
+              className="operation-menu-item"
+              onClick={(e) => handleOriginSettingButtonClick(e, item)}>
+              <ToolOutlined />
+            </Space>
+          )}
         </div>
       </div>
     </ExtensionGridItemStyle>

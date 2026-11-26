@@ -239,6 +239,30 @@
   "management_show_more_detail": {
     "message": "Показать больше деталей"
   },
+  "management_change_icon": {
+    "message": "Изменить значок"
+  },
+  "management_restore_icon": {
+    "message": "Вернуть автоматический значок"
+  },
+  "management_icon_updated": {
+    "message": "Значок обновлён"
+  },
+  "management_icon_update_failed": {
+    "message": "Не удалось использовать это изображение (PNG, JPEG, WebP или GIF до 2 МБ)"
+  },
+  "management_official_icons": {
+    "message": "Официальные значки"
+  },
+  "management_official_icons_done": {
+    "message": "Значки обновлены из AMO"
+  },
+  "management_official_icons_denied": {
+    "message": "Разрешение отклонено, значки остаются буквами"
+  },
+  "management_official_icons_failed": {
+    "message": "Не удалось получить значки из AMO"
+  },
   "alias_exist": {
     "message": "Имеет псевдонимы"
   },

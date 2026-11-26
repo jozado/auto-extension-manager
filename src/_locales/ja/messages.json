@@ -239,6 +239,30 @@
   "management_show_more_detail": {
     "message": "さらに詳細を表示"
   },
+  "management_change_icon": {
+    "message": "アイコンを変更"
+  },
+  "management_restore_icon": {
+    "message": "自動アイコンに戻す"
+  },
+  "management_icon_updated": {
+    "message": "アイコンを更新しました"
+  },
+  "management_icon_update_failed": {
+    "message": "この画像は使用できません（PNG・JPEG・WebP・GIF、2 MB まで）"
+  },
+  "management_official_icons": {
+    "message": "公式アイコン"
+  },
+  "management_official_icons_done": {
+    "message": "AMO からアイコンを更新しました"
+  },
+  "management_official_icons_denied": {
+    "message": "権限が拒否されたため、アイコンは文字のままです"
+  },
+  "management_official_icons_failed": {
+    "message": "AMO からアイコンを取得できませんでした"
+  },
   "alias_exist": {
     "message": "別名あり"
   },

@@ -1,16 +1,29 @@
-import React, { memo, useEffect, useState } from "react"
+import React, { memo, useRef, useState } from "react"
 
-import { DeleteOutlined, HomeOutlined, SettingOutlined } from "@ant-design/icons"
+import {
+  DeleteOutlined,
+  HomeOutlined,
+  LoadingOutlined,
+  PictureOutlined,
+  SettingOutlined,
+  UndoOutlined
+} from "@ant-design/icons"
 import { Popconfirm, Space, Switch, Tooltip, message } from "antd"
 import classNames from "classnames"
 import styled from "styled-components"
 
-import { getHomepageUrl } from ".../utils/extensionHelper"
+import { ExtensionRepo } from ".../pages/Background/extension/ExtensionRepo"
+import { isFirefoxPackage } from ".../utils/channelHelper"
+import { fileToIconDataUrl } from ".../utils/customIcon"
+import { getHomepageUrl, uninstallExtension } from ".../utils/extensionHelper"
+import { buildTextIconDataUrl, EXTENSION_ICON_CACHE_VERSION } from ".../utils/extensionIconPolicy"
 import { getLang } from ".../utils/utils"
 
-const ExtensionOperationItem = memo(({ record, options }) => {
+const ExtensionOperationItem = memo(({ record, options, onIconChanged }) => {
   const [messageApi, contextHolder] = message.useMessage()
   const [itemEnable, setItemEnable] = useState(record.enabled)
+  const [iconBusy, setIconBusy] = useState(false)
+  const iconInputRef = useRef()
 
   /**
    * 启用与禁用扩展
@@ -51,7 +64,57 @@ const ExtensionOperationItem = memo(({ record, options }) => {
    */
   const confirmDeleteExtension = (e, item) => {
     e.stopPropagation()
-    chrome.management.uninstall(item.id)
+    uninstallExtension(item.id)
+  }
+
+  /**
+   * 选择本地图片作为该扩展的图标（仅保存在本机 IndexedDB）
+   */
+  const handleIconButtonClick = (e) => {
+    e.stopPropagation()
+    iconInputRef.current?.click()
+  }
+
+  const handleIconFileChange = async (e, item) => {
+    const file = e.target.files?.[0]
+    // 清空 value，允许再次选择同一个文件。
+    e.target.value = ""
+    if (!file) return
+
+    setIconBusy(true)
+    try {
+      const icon = await fileToIconDataUrl(file)
+      await new ExtensionRepo().set({
+        ...item,
+        icon,
+        iconSource: "custom",
+        iconCacheVersion: EXTENSION_ICON_CACHE_VERSION
+      })
+      item.icon = icon
+      item.iconSource = "custom"
+      onIconChanged?.(item.id, icon, "custom")
+      messageApi.success(getLang("management_icon_updated"))
+    } catch {
+      messageApi.error(getLang("management_icon_update_failed"))
+    } finally {
+      setIconBusy(false)
+    }
+  }
+
+  /**
+   * 恢复自动图标：丢弃手动记录，下次打开页面时按 manifest/文字图标重建。
+   */
+  const handleIconRestore = async (e, item) => {
+    e.stopPropagation()
+    try {
+      await new ExtensionRepo().remove(item.id)
+      const icon = buildTextIconDataUrl(item.name)
+      item.icon = icon
+      item.iconSource = "fallback"
+      onIconChanged?.(item.id, icon, "fallback")
+    } catch {
+      messageApi.error(getLang("management_icon_update_failed"))
+    }
   }
 
   return (
@@ -73,6 +136,28 @@ const ExtensionOperationItem = memo(({ record, options }) => {
         <SettingOutlined />
       </Space>
 
+      <Tooltip title={getLang("management_change_icon")}>
+        <Space className="operation-menu-item" onClick={handleIconButtonClick}>
+          {iconBusy ? <LoadingOutlined /> : <PictureOutlined />}
+        </Space>
+      </Tooltip>
+
+      {record.iconSource === "custom" && (
+        <Tooltip title={getLang("management_restore_icon")}>
+          <Space className="operation-menu-item" onClick={(e) => handleIconRestore(e, record)}>
+            <UndoOutlined />
+          </Space>
+        </Tooltip>
+      )}
+
+      <input
+        ref={iconInputRef}
+        type="file"
+        accept="image/png,image/jpeg,image/webp,image/gif"
+        hidden
+        onChange={(e) => handleIconFileChange(e, record)}
+      />
+
       {/* <Popconfirm
         title={getLang("remove_extension")}
         description={getLang("remove_extension_confirm", record.shortName)}
@@ -84,9 +169,12 @@ const ExtensionOperationItem = memo(({ record, options }) => {
         </Space>
       </Popconfirm> */}
 
-      <Space className="operation-menu-item" onClick={(e) => confirmDeleteExtension(e, record)}>
-        <DeleteOutlined />
-      </Space>
+      {/* Firefox no permite desinstalar desde otra extensión. */}
+      {!isFirefoxPackage() && (
+        <Space className="operation-menu-item" onClick={(e) => confirmDeleteExtension(e, record)}>
+          <DeleteOutlined />
+        </Space>
+      )}
 
       <Space
         className={classNames({

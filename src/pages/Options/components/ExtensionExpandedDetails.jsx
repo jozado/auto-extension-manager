@@ -4,7 +4,7 @@ import { Col, Result, Row } from "antd"
 import dayjs from "dayjs"
 import { styled } from "styled-components"
 
-import { isEdgeRuntime } from ".../utils/channelHelper"
+import { isEdgeRuntime, isFirefoxPackage } from ".../utils/channelHelper"
 import { getHomepageUrl } from ".../utils/extensionHelper"
 import { getLang } from ".../utils/utils"
 import { ExtensionRepo } from "../../Background/extension/ExtensionRepo"
@@ -177,14 +177,17 @@ const ExtensionExpandedDetails = memo(({ ext, showTitle, showMore, remark }) => 
         </Col>
       </Row>
 
-      <Row>
-        <Col span={2}></Col>
-        <Col>
-          <a href={manageUrl} onClick={onManageClick}>
-            {getLang("history_manage_extension")}
-          </a>
-        </Col>
-      </Row>
+      {/* Firefox no permite abrir about:addons desde una extensión. */}
+      {!isFirefoxPackage() && (
+        <Row>
+          <Col span={2}></Col>
+          <Col>
+            <a href={manageUrl} onClick={onManageClick}>
+              {getLang("history_manage_extension")}
+            </a>
+          </Col>
+        </Row>
+      )}
 
       {remark && remark.trim() !== "" && (
         <Row>

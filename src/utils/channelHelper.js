@@ -1,6 +1,14 @@
 import { getPackageChannel } from "./generate/builderEnv.temp.js"
 
 /*
+ * Firefox no implementa management.uninstall ni launchApp; además el resto
+ * de diferencias se activan por canal de compilación.
+ */
+export const isFirefoxPackage = () => {
+  return getPackageChannel() === "firefox"
+}
+
+/*
  * 判断运行环境是否为 Edge 浏览器，仅限在有 BOM 的页面使用
  */
 export const isEdgeRuntime = () => {

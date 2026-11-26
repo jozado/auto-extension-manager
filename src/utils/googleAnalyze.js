@@ -1,6 +1,6 @@
 import { nanoid } from "nanoid"
 
-import { isDevRuntime } from "./channelHelper"
+import { isDevRuntime, isFirefoxPackage } from "./channelHelper"
 import { getUserAgent } from "./googleAnalyzeHelper"
 import secret from "./secret"
 
@@ -68,8 +68,8 @@ export class Analytics {
   async fireEvent(name, params = {}) {
     const ua = await getUserAgent()
 
-    if (isDevRuntime()) {
-      console.log("fireEvent on dev", name, params)
+    if (isDevRuntime() || isFirefoxPackage()) {
+      console.log("fireEvent skipped", name, params)
       return
     }
 

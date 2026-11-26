@@ -239,6 +239,30 @@
   "management_show_more_detail": {
     "message": "显示更多详情"
   },
+  "management_change_icon": {
+    "message": "更换图标"
+  },
+  "management_restore_icon": {
+    "message": "恢复自动图标"
+  },
+  "management_icon_updated": {
+    "message": "图标已更新"
+  },
+  "management_icon_update_failed": {
+    "message": "无法使用该图片（仅支持 2 MB 以内的 PNG、JPEG、WebP、GIF）"
+  },
+  "management_official_icons": {
+    "message": "官方图标"
+  },
+  "management_official_icons_done": {
+    "message": "已从 AMO 更新图标"
+  },
+  "management_official_icons_denied": {
+    "message": "权限被拒绝，图标仍为文字"
+  },
+  "management_official_icons_failed": {
+    "message": "无法从 AMO 获取图标"
+  },
   "alias_exist": {
     "message": "存在别名"
   },

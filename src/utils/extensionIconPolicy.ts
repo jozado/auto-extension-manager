@@ -34,12 +34,18 @@ type ExtensionInfoLike = {
 
 /**
  * 判断缓存是否应重新获取。缓存格式升级、目标扩展版本变化以及显式强制刷新都会触发。
+ *
+ * 用户手动选择的图标（`custom`）优先于任何自动来源：既不随扩展版本变化被覆盖，
+ * 也不因强制刷新丢失，只有显式恢复时才会重建。
  */
 export const shouldRefreshExtensionIcon = (
   record: IconRecord | null | undefined,
   force = false,
   installedVersion?: string
 ) => {
+  if (record?.iconSource === "custom" && record.icon && record.state !== "uninstall") {
+    return false
+  }
   return (
     force ||
     record?.state === "uninstall" ||
@@ -49,6 +55,42 @@ export const shouldRefreshExtensionIcon = (
     record.needUpdateIcon === true ||
     (!!installedVersion && record.version !== installedVersion)
   )
+}
+
+/** 用户手动图标允许的 MIME 类型；位图足够，SVG 交给浏览器解码前的校验会因平台差异失败。 */
+export const ACCEPTED_ICON_TYPES = ["image/png", "image/jpeg", "image/webp", "image/gif"]
+
+export const MAX_ICON_FILE_BYTES = 2 * 1024 * 1024
+
+/**
+ * 从 AMO 的 addon 响应里取出可用的图标地址。
+ *
+ * Solo se aceptan URLs del propio addons.mozilla.org: es el único origen para el que se pide
+ * permiso opcional, y así nunca se descarga de un host inesperado.
+ */
+export const pickAmoIconUrl = (json: unknown) => {
+  const iconUrl = (json as { icon_url?: unknown } | null)?.icon_url
+  if (typeof iconUrl !== "string" || !iconUrl) return ""
+
+  try {
+    const url = new URL(iconUrl)
+    if (url.protocol !== "https:" || url.hostname !== "addons.mozilla.org") return ""
+    return url.toString()
+  } catch {
+    return ""
+  }
+}
+
+/** 校验用户选择的图标文件；抛出中文原因，由调用方转换成界面提示。 */
+export const validateIconFile = (file?: { type?: string; size?: number } | null) => {
+  if (!file) throw new Error("未选择图标文件")
+  if (!ACCEPTED_ICON_TYPES.includes(file.type ?? "")) {
+    throw new Error(`不支持的图标格式：${file.type || "未知"}`)
+  }
+  if ((file.size ?? 0) > MAX_ICON_FILE_BYTES) {
+    throw new Error("图标文件超过 2 MB")
+  }
+  return file
 }
 
 /**

@@ -24,9 +24,15 @@ build.pem
 
 # secrets
 secrets.*.js
+/.amo-api
 
 /.vscode/chrome
 src/utils/secret.js
 .VSCodeCounter/
 
 builderEnv.temp.js
+
+# artefactos del port
+/extension-manager-firefox.xpi
+/web-ext-artifacts
+/amo-sources.zip

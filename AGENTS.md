@@ -248,8 +248,10 @@ cover navigation between matching/nonmatching URLs and rapid scene or tab change
   Options also checks GitHub releases; inspect actual callers before describing network use.
 - Treat imported configuration, rule expressions, extension metadata and message payloads as
   untrusted input. Preserve compatibility and validation when changing these boundaries.
-- Preserve the icon policy: try public manifest icon URLs, then generate a text fallback; do not
-  add remote CRX downloads or new permissions merely to retrieve unavailable toolbar icons.
+- Icon policy (fork Firefox): try public manifest icon URLs, then the AMO API through the optional
+  `https://addons.mozilla.org/*` permission (`iconSource: "amo"`), then generate a text fallback.
+  A user-picked icon (`iconSource: "custom"`) always wins and must never be overwritten. Do not add
+  remote CRX downloads, new required permissions or extra hosts for icons.
 - The project declares `AGPL-3.0` in `package.json`; retain `LICENSE` and existing attribution.
   Check new dependencies' licenses before adding them.
 

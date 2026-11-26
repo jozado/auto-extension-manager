@@ -4,6 +4,7 @@ process.env.NODE_ENV = "production"
 process.env.ASSET_PATH = "/"
 
 function build(channel, callback) {
+  process.env.PACKAGE_CHANNEL = channel
   var webpack = require("webpack"),
     path = require("path"),
     fs = require("fs"),

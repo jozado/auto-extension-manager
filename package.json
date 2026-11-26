@@ -1,6 +1,6 @@
 {
   "name": "extension-manager",
-  "version": "0.6.2",
+  "version": "0.6.5.1",
   "description": "a chrome extension manager where you can add rules",
   "license": "AGPL-3.0",
   "repository": {
@@ -10,9 +10,11 @@
   "scripts": {
     "build": "node utils/build.chrome.js",
     "build:edge": "node utils/build.edge.js",
+    "build:firefox": "node utils/build.firefox.js",
     "start": "node utils/webserver.js",
     "test": "node --no-warnings --test test/*.test.mjs",
-    "prettier": "prettier --write '**/*.{js,jsx,ts,tsx,json,css,scss,md}'"
+    "prettier": "prettier --write '**/*.{js,jsx,ts,tsx,json,css,scss,md}'",
+    "pack:firefox": "node utils/pack.firefox.js"
   },
   "dependencies": {
     "@ant-design/icons": "^6.3.2",

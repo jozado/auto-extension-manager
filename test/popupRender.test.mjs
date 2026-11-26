@@ -100,7 +100,7 @@ function itemStubs(harness) {
         count() {}
       }
     },
-    ".../utils/channelHelper": {},
+    ".../utils/channelHelper": { isDevRuntime: () => false, isFirefoxPackage: () => false },
     ".../utils/extensionHelper.js": {
       getIcon: () => "icon",
       getHomepageUrl() {},

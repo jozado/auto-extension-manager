@@ -1,5 +1,6 @@
-import { isEdgeRuntime } from ".../utils/channelHelper"
+import { isEdgeRuntime, isFirefoxPackage } from ".../utils/channelHelper"
 import defaultPuzzleIcon from "../assets/img/puzzle.svg"
+import { fetchAmoIconDataUrl } from "./amoIcon"
 import { buildTextIconDataUrl, getManifestIconCandidates } from "./extensionIconPolicy"
 import { downloadImageDataUrl, renderImageDataUrl } from "./utils"
 
@@ -47,12 +48,16 @@ export const downloadIconDataUrl = async function (appInfo) {
 }
 
 /**
- * 按真实 manifest 图标、文字图标的顺序解析最佳可用图标。
- * @returns {Promise<{icon: string, iconSource: "manifest" | "fallback"}>}
+ * 按真实 manifest 图标、AMO 官方图标、文字图标的顺序解析最佳可用图标。
+ * @returns {Promise<{icon: string, iconSource: "manifest" | "amo" | "fallback"}>}
  */
 export const resolveExtensionIcon = async function (appInfo) {
   const manifestIcon = await downloadIconDataUrl(appInfo)
   if (manifestIcon) return { icon: manifestIcon, iconSource: "manifest" }
+
+  // AMO 只有在用户授予可选权限后才会响应；unlisted (401) 与未知 GUID (404) 都返回 ""。
+  const amoIcon = await fetchAmoIconDataUrl(appInfo?.id)
+  if (amoIcon) return { icon: amoIcon, iconSource: "amo" }
 
   const fallback = await buildTextIcon(appInfo?.name)
   return { icon: fallback, iconSource: "fallback" }
@@ -176,6 +181,10 @@ export const getHomepageUrl = (item, alwaysLinkToStore) => {
 }
 
 export const getOriginSettingUrl = (item) => {
+  if (isFirefoxPackage()) {
+    // Firefox no tiene página de detalle por extensión
+    return "about:addons"
+  }
   if (isEdgeRuntime()) {
     // edge://extensions/?id=xxx
     return `edge://extensions/?id=${item.id}`
@@ -183,4 +192,13 @@ export const getOriginSettingUrl = (item) => {
     // chrome://extensions/?id=xxx
     return `chrome://extensions/?id=${item.id}`
   }
+}
+
+export const uninstallExtension = (id) => {
+  if (isFirefoxPackage()) {
+    // management.uninstall no está implementado en Firefox
+    chrome.tabs.create({ url: "about:addons" })
+    return
+  }
+  chrome.management.uninstall(id)
 }

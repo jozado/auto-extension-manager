@@ -1,12 +1,15 @@
-import React, { memo, useEffect, useMemo, useState } from "react"
+import React, { memo, useCallback, useEffect, useMemo, useState } from "react"
 import { NavLink } from "react-router-dom"
 
-import { ImportOutlined, ShareAltOutlined } from "@ant-design/icons"
+import { CloudDownloadOutlined, ImportOutlined, ShareAltOutlined } from "@ant-design/icons"
 import { Button, Checkbox, Form, Input, Select, Table, message } from "antd"
 import classNames from "classnames"
 import localforage from "localforage"
 
+import { ExtensionIconBuilder } from ".../pages/Background/extension/ExtensionIconBuilder"
+import { attachCachedExtensionIcons } from ".../pages/Background/extension/ExtensionRepo"
 import storage from ".../storage/sync"
+import { requestAmoIconPermission } from ".../utils/amoIcon"
 import { isEdgeRuntime } from ".../utils/channelHelper"
 import analytics from ".../utils/googleAnalyze"
 import isMatch from ".../utils/searchHelper"
@@ -131,6 +134,34 @@ const ExtensionManage = memo(({ extensions, options, onTableRendered, onTableErr
     })
   }
 
+  // 手动图标变更后只替换该行，避免整表重建
+  const updateRecordIcon = useCallback((id, icon, iconSource) => {
+    setData((prev) =>
+      prev.map((record) => (record.id === id ? { ...record, icon, iconSource } : record))
+    )
+  }, [])
+
+  // 从 AMO 拉取官方图标：请求可选权限（需在点击手势内）后强制重建并刷新表格
+  const [iconFetchBusy, setIconFetchBusy] = useState(false)
+  const handleOfficialIcons = async () => {
+    setIconFetchBusy(true)
+    try {
+      // request() 必须在手势内先调用；已授权时不会弹窗，直接返回 true。
+      if (!(await requestAmoIconPermission())) {
+        messageApi.warning(getLang("management_official_icons_denied"))
+        return
+      }
+      await new ExtensionIconBuilder().exec(true)
+      const withIcons = await attachCachedExtensionIcons(extensions)
+      setData(buildRecords(withIcons, options.management))
+      messageApi.success(getLang("management_official_icons_done"))
+    } catch {
+      messageApi.error(getLang("management_official_icons_failed"))
+    } finally {
+      setIconFetchBusy(false)
+    }
+  }
+
   const [columns, setColumns] = useState([])
   useEffect(() => {
     try {
@@ -244,10 +275,15 @@ const ExtensionManage = memo(({ extensions, options, onTableRendered, onTableErr
       columns.splice(3, 0, {
         title: getLang("rule_column_operation"),
         key: "operation",
-        width: 180,
+        width: 210,
         className: showOperation ? "" : "column-hidden",
         render: (_, record, index) => {
-          return <ExtensionOperationItem record={record} options={options}></ExtensionOperationItem>
+          return (
+            <ExtensionOperationItem
+              record={record}
+              options={options}
+              onIconChanged={updateRecordIcon}></ExtensionOperationItem>
+          )
         },
         sorter: (a, b) => {
           if (a.enabled === b.enabled) {
@@ -304,6 +340,13 @@ const ExtensionManage = memo(({ extensions, options, onTableRendered, onTableErr
         </div>
 
         <div className="extension-manage-tools-right">
+          <Button
+            icon={<CloudDownloadOutlined />}
+            loading={iconFetchBusy}
+            onClick={handleOfficialIcons}>
+            {getLang("management_official_icons")}
+          </Button>
+
           <NavLink to="/management/share" onClick={(e) => analytics.firePageViewEvent("export")}>
             <Button icon={<ShareAltOutlined />}>{getLang("management_export_or_share")}</Button>
           </NavLink>

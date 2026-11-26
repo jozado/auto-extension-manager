@@ -11,6 +11,9 @@ var ReactRefreshTypeScript = require("react-refresh-typescript")
 
 const ASSET_PATH = process.env.ASSET_PATH || "/"
 
+const manifestPath =
+  process.env.PACKAGE_CHANNEL === "firefox" ? "src/manifest.firefox.json" : "src/manifest.json"
+
 var alias = {
   "...": path.join(__dirname, "src")
 }
@@ -129,8 +132,8 @@ var options = {
     new CopyWebpackPlugin({
       patterns: [
         {
-          from: "src/manifest.json",
-          to: path.join(__dirname, "build"),
+          from: manifestPath,
+          to: path.join(__dirname, "build", "manifest.json"),
           force: true,
           transform: function (content, path) {
             // generates the manifest file using the package.json informations
