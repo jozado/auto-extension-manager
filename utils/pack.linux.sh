@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Monta el zip que se comparte: instalador + XPI firmado + código fuente (AGPL).
+# Monta el zip que se comparte: instalador + XPI firmado + LEEME + licencia.
+# El código fuente no viaja en el zip; se enlaza desde LEEME.md (mismo GitHub).
 # Uso: bash utils/pack.linux.sh   (o npm run pack:linux)
 
 set -euo pipefail
@@ -32,18 +33,11 @@ SUFFIX=""
 OUT="zip/extension-manager-linux-$VERSION$SUFFIX"
 ARCHIVE="zip/extension-manager-linux-$VERSION$SUFFIX.zip"
 rm -rf "$OUT" "$ARCHIVE"
-mkdir -p "$OUT/fuente"
+mkdir -p "$OUT"
 
-cp -a packaging/linux/extension-manager.sh packaging/linux/LEEME.md "$OUT/"
+cp -a packaging/linux/extension-manager.sh packaging/linux/LEEME.md LICENSE "$OUT/"
 chmod +x "$OUT/extension-manager.sh"
 cp -a "$XPI" "$OUT/"
-
-for item in src utils test docs package.json package-lock.json webpack.config.js \
-            tsconfig.json LICENSE README.md README.en.md README.es.md; do
-  [ -e "$item" ] && cp -a "$item" "$OUT/fuente/"
-done
-find "$OUT/fuente" -type f \( -name secret.js -o -name builderEnv.temp.js \) -delete
-rm -rf "$OUT/fuente/src/utils/generate"
 
 if command -v zip >/dev/null 2>&1; then
   (cd zip && zip -qr "$(basename "$ARCHIVE")" "$(basename "$OUT")")

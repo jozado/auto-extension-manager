@@ -12,7 +12,9 @@
 
 set -euo pipefail
 
-INSTALLER_REV="r2"
+ORIG_ARGS=("$@")
+
+INSTALLER_REV="r3"
 SELF_DIR=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
 SCRIPT=$(readlink -f -- "${BASH_SOURCE[0]}")
 XPI_NAME="extension-manager-firefox.xpi"
@@ -26,6 +28,7 @@ VERBOSE=0
 TUI=0
 NO_TUI=0
 INTENT=0
+PURGE=0
 XPI="$SELF_DIR/$XPI_NAME"
 
 say() { printf '%s\n' "$*"; }
@@ -35,14 +38,17 @@ vlog() { if [ "$VERBOSE" -eq 1 ]; then printf '  %s\n' "$*"; fi; }
 
 usage() {
   cat <<'EOF'
-Uso: sudo bash extension-manager.sh [opción]
+Uso: bash extension-manager.sh [opción]
 
-  (sin opción)      abre el menú (terminal interactivo y sudo)
+  (sin opción)      abre el menú (pide la contraseña si hace falta)
+
+  Las opciones siguientes son para scripts. Si dudas, usa el menú.
   --install         instala o reinstala sin menú
   --check           comprueba política, desviación y XPI
   --refresh         regenera la política desde los defaults actuales del navegador
   --uninstall       quita la política y el XPI
-  --dry-run         enseña lo que haría, sin escribir nada
+  --purge           además quita la extensión del navegador (pierde reglas y ajustes)
+  --dry-run         ensayo: enseña lo que haría sin tocar nada
   --system          usa /etc/firefox/policies/policies.json (ya existente)
   --xpi RUTA        usa otro XPI firmado
   --root DIR        simula un sistema en DIR (pruebas; no usa dpkg)
@@ -60,50 +66,133 @@ help_text() {
   cat <<EOF
 EXTENSION MANAGER · instalador $INSTALLER_REV
 
-QUÉ HACE
-  Añade la entrada de política que Firefox exige para que una extensión pueda
-  activar y desactivar otras, instala el XPI firmado y protege la política con
-  dpkg-divert para que las actualizaciones del navegador no la borren.
+QUÉ ES ESTO
+  Extension Manager es una extensión del navegador que
+  enciende y apaga otras extensiones, como los interruptores
+  de la luz: un clic y la extensión se activa o se apaga.
+  También puede hacerlo sola según la web que abres, la hora
+  o el sistema operativo.
 
-POR QUÉ NECESITA SUDO
-  La política vive en la carpeta del navegador y solo root puede escribirla.
-  Sin ella, la extensión se instala pero los interruptores fallan. No hay forma
-  de evitar este paso: es una restricción de Firefox, no del instalador.
+  Este programa no es la extensión: es el instalador que
+  prepara el navegador para que esos interruptores funcionen.
 
-DESPUÉS DE INSTALAR
-  1. Cierra el navegador por completo.
-  2. Ábrelo y revisa about:policies: debe aparecer ExtensionSettings.
-  3. En about:addons verás Extension Manager 0.6.5.1.
-  4. Prueba el interruptor de otra extensión.
+QUÉ HACE EL INSTALADOR
+  1. Le da a Extension Manager un permiso especial dentro del
+     navegador. Ese permiso se llama «política» y es lo que
+     Firefox exige a cualquier extensión que quiera encender
+     o apagar otras; sin él, los interruptores no hacen nada.
+  2. Copia la extensión ya firmada (el archivo .xpi) a una
+     carpeta del sistema. «Firmada» significa que Mozilla la
+     ha revisado y le ha puesto un sello digital; sin ese
+     sello, el navegador no la deja instalar.
+  3. Protege el permiso para que una actualización del
+     navegador no lo borre. Esa protección se llama
+     dpkg-divert y es un truco estándar de Debian: el
+     navegador escribe su versión nueva aparte y la nuestra se
+     queda.
+  4. Guarda una nota de lo que hizo, para poder comprobarlo y
+     deshacerlo.
+
+POR QUÉ PIDE LA CONTRASEÑA (SUDO)
+  El permiso se guarda en una carpeta del sistema donde solo
+  puede escribir el administrador (root). sudo es la orden que
+  pide esa contraseña y ejecuta el instalador como
+  administrador.
+
+  Abre un terminal y entra en la carpeta donde
+  descomprimiste el zip. Escribe:
+      bash extension-manager.sh
+  Pulsa Enter. Si no eres administrador, el propio instalador
+  pedirá la contraseña y seguirá solo, sin que tengas que
+  escribir nada más.
+
+CÓMO EJECUTAR UNA ORDEN
+  Algunas secciones te piden escribir una orden. Se escriben
+  en el terminal, una ventana donde se le dan órdenes al
+  sistema:
+    1. Abre la carpeta donde descomprimiste el zip.
+    2. Clic derecho en un hueco vacío → «Abrir en terminal».
+       Si no aparece, abre «Terminal» en el menú de
+       aplicaciones y escribe: cd y la ruta de esa carpeta.
+    3. Escribe la orden y pulsa Enter.
+
+  Si la orden pide la contraseña, no se ve nada mientras la
+  escribes: es normal. Escribe y pulsa Enter.
+
+QUÉ PASA AL TERMINAR
+  1. Cierra el navegador del todo: todas las ventanas.
+  2. Vuelve a abrirlo.
+  3. Abre una pestaña y escribe about:policies en la barra de
+     direcciones (la misma donde escribes las webs, arriba) y
+     pulsa Enter. Es una página de información del navegador:
+     deben aparecer ExtensionSettings y
+     extension-manager@pepe.local. Son dos textos que deben
+     estar ahí: el primero es el permiso y el segundo, el
+     nombre interno de la extensión.
+  4. Escribe about:addons en esa misma barra y pulsa Enter.
+     Es la página de las extensiones instaladas: verás
+     Extension Manager y su versión.
+  5. Abre su panel y prueba el interruptor de otra extensión:
+     debe encenderla y apagarla.
 
 ICONOS
-  La extensión no puede leer los iconos de otras extensiones. En Gestión,
-  «Official icons» pide permiso a addons.mozilla.org y descarga los logos.
-  Es opcional. Los addons no publicados en AMO se quedan con la letra inicial
-  o con un icono manual (botón de imagen por extensión). Si reinstalas, hay que
-  volver a conceder el permiso.
+  Las extensiones no pueden leer los logos de las demás. En
+  la pestaña Management (Gestión), el botón «Official icons»
+  pide permiso a AMO (addons.mozilla.org, la tienda oficial de
+  extensiones de Mozilla) y descarga los logos oficiales. Es
+  opcional: sin permiso se usa la letra inicial.
+
+  Las extensiones que no están publicadas en AMO no tienen
+  logo público y se quedan con la letra, o con el icono que
+  elijas a mano (botón de imagen).
 
 ACTUALIZACIONES DEL NAVEGADOR
-  dpkg escribe la política nueva en policies.json.distrib y la nuestra se queda.
-  Tras actualizar, ejecuta --check. Si avisa de que cambiaron los defaults,
-  ejecuta --refresh.
+  Cuando el navegador se actualiza, Debian escribe su lista de
+  permisos nueva en un archivo aparte
+  (policies.json.distrib) y la nuestra no se toca.
+
+  Para comprobarlo, abre el terminal en la carpeta del
+  instalador y escribe:
+      bash extension-manager.sh --check
+  Si avisa de que el navegador cambió sus permisos, escribe:
+      bash extension-manager.sh --refresh
+  y vuelve a comprobar con --check.
 
 DESINSTALAR
-  Opción 4 del menú (o --uninstall). Reinicia el navegador y quita el addon
-  desde about:addons.
+  Menú, opción 4. Quita el permiso y el archivo de la
+  extensión y después te pregunta si quieres quitarla también
+  del navegador. Si dices que sí, se borran sus reglas y
+  ajustes guardados (igual que si la quitaras a mano en la
+  página de extensiones, about:addons).
 
 LÍMITES
-  Solo navegadores Gecko nativos en Debian/Ubuntu: LibreWolf, Firefox,
-  Firefox ESR, Waterfox y Floorp, versión 140 o superior, instalados como
-  paquete o tarball. Snap, Flatpak y AppImage no están soportados.
+  Solo navegadores basados en Firefox (Gecko, el motor de
+  Firefox) instalados con el paquete de Debian/Ubuntu o
+  descargados de la web del navegador. No valen las versiones
+  de Snap, Flatpak ni AppImage (las que se instalan desde la
+  tienda de aplicaciones). Hace falta que el motor de Firefox
+  sea 140 o superior; el instalador lo comprueba y avisa si el
+  navegador es antiguo (en Waterfox y Floorp el número de
+  versión que se ve no es el del motor).
 
-FICHEROS
-  XPI:      $APP_DIR/$XPI_NAME
-  Estado:   $APP_DIR/state.json
-  Política: <navegador>/distribution/policies.json
-  Paquete:  <navegador>/distribution/policies.json.distrib
+PARA CURIOSOS
+  XPI       el archivo de una extensión; el navegador lo
+            abre como un zip.
+  Perfil    la carpeta donde el navegador guarda tus datos y
+            extensiones.
+  Política  el permiso que el navegador lee al arrancar.
+  Archivos:
+    extensión  $APP_DIR/$XPI_NAME
+    estado     $APP_DIR/state.json
+    permiso    <navegador>/distribution/policies.json
+    original   <navegador>/distribution/policies.json.distrib
 
-Licencia AGPL-3.0. Fork de JasonGrass/auto-extension-manager.
+Código fuente:
+  https://github.com/jozado/auto-extension-manager
+
+Licencia AGPL-3.0, software libre: si lo compartes o lo
+modificas, el código tiene que seguir siendo público. Fork de
+JasonGrass/auto-extension-manager, con su autoría original.
 EOF
 }
 
@@ -113,6 +202,7 @@ while [ $# -gt 0 ]; do
     --check) MODE="check" ;;
     --refresh) MODE="refresh" ;;
     --uninstall) MODE="uninstall" ;;
+    --purge) PURGE=1; MODE="uninstall" ;;
     --dry-run) DRY_RUN=1; INTENT=1 ;;
     --system) SYSTEM=1; INTENT=1 ;;
     --tui) TUI=1 ;;
@@ -150,6 +240,14 @@ APP_DIR=$(rootpath "$APP_DIR")
 STATE="$APP_DIR/state.json"
 XPI_DEST="$APP_DIR/$XPI_NAME"
 SYSTEM_POLICY=$(rootpath "/etc/firefox/policies/policies.json")
+
+# Perfil del usuario real: al relanzar con sudo, HOME puede ser /root.
+PROFILE_HOME=${HOME:-/root}
+if [ -n "${SUDO_USER:-}" ] && [ "$ROOT" = "/" ]; then
+  PROFILE_HOME=$(getent passwd "$SUDO_USER" 2>/dev/null | cut -d: -f6)
+  [ -n "$PROFILE_HOME" ] || PROFILE_HOME=${HOME:-/root}
+fi
+PROFILE_HOME=$(rootpath "$PROFILE_HOME")
 
 # ---------------------------------------------------------------- utilidades
 
@@ -287,13 +385,14 @@ detect_browsers() {
   for base in "${bases[@]}"; do
     rooted=$(rootpath "$base")
     [ -d "$rooted" ] || continue
-    for dir in "$rooted"/*; do
+    # dos niveles: /usr/lib/firefox y /opt/firefox/firefox (tarball mal extraído)
+    for dir in "$rooted"/* "$rooted"/*/*; do
       [ -d "$dir" ] || continue
       [ -f "$dir/application.ini" ] || continue
       [ -f "$dir/browser/omni.ja" ] || continue
-      printf '%s\n' "$dir"
+      printf '%s\t%s\n' "$(readlink -f -- "$dir")" "$dir"
     done
-  done | awk '!seen[$0]++'
+  done | awk -F'\t' '!seen[$1]++ { print $2 }'
 }
 
 browser_version() {
@@ -302,6 +401,17 @@ browser_version() {
     /^\[/ { app = 0 }
     app && $1 == "Version" { print $2; exit }
   ' "$1/application.ini"
+}
+
+gecko_version() { # versión del motor; en los forks no coincide con la de la app
+  local v
+  v=$(awk -F= '
+    /^\[Build\]/ { build = 1; next }
+    /^\[/ { build = 0 }
+    build && $1 == "Milestone" { print $2; exit }
+  ' "$1/platform.ini" 2>/dev/null || true)
+  [ -n "$v" ] || v=$(browser_version "$1")
+  printf '%s' "$v"
 }
 
 browser_name() {
@@ -441,6 +551,62 @@ do_check() {
 
 # ---------------------------------------------------------------- acciones
 
+profile_roots() { # $1 = home; imprime las carpetas de configuración de navegadores
+  local home=$1 d
+  for d in .librewolf .mozilla .waterfox .floorp \
+           .config/librewolf .config/mozilla .config/waterfox .config/floorp; do
+    if [ -d "$home/$d" ]; then printf '%s\n' "$home/$d"; fi
+  done
+}
+
+profile_addons() { # $1 = home, $2 = id -> copias de la extensión en los perfiles
+  local home=$1 gid=$2 root
+  profile_roots "$home" | while IFS= read -r root; do
+    find "$root" -maxdepth 5 \
+      \( -path "*/extensions/$gid.xpi" -o -path "*/extensions/$gid" \) \
+      -print 2>/dev/null || true
+  done
+}
+
+profile_busy() { # $1 = perfil; true si el navegador lo tiene abierto
+  local lock="$1/lock" pid
+  [ -L "$lock" ] || return 1
+  pid=$(readlink -- "$lock" 2>/dev/null) || return 1
+  pid=${pid##*:+}
+  [ -n "$pid" ] || return 1
+  kill -0 "$pid" 2>/dev/null
+}
+
+purge_addon() { # $1 = id de la extensión
+  local gid=$1 path profile busy=0 removed=0
+  local -a found=()
+  mapfile -t found < <(profile_addons "$PROFILE_HOME" "$gid")
+  if [ "${#found[@]}" -eq 0 ]; then
+    say "No he encontrado la extensión en ningún perfil de $PROFILE_HOME."
+    return 0
+  fi
+  for path in "${found[@]}"; do
+    profile=$(dirname "$(dirname "$path")")
+    if profile_busy "$profile"; then
+      warn "el navegador está abierto ($profile); no toco nada ahí"
+      busy=1
+      continue
+    fi
+    if [ "$DRY_RUN" -eq 1 ]; then
+      say "Borraría $path"
+      continue
+    fi
+    rm -rf -- "$path"
+    say "Extensión quitada de $profile"
+    removed=$((removed + 1))
+  done
+  if [ "$busy" -eq 1 ]; then
+    say "Cierra el navegador y repite para terminar de quitarla."
+  elif [ "$removed" -gt 0 ]; then
+    say "Reinicia el navegador: ya no aparecerá en la lista de extensiones."
+  fi
+}
+
 do_uninstall() {
   [ -f "$STATE" ] || die "no hay instalación registrada en $STATE"
   local gid xpi policy diverted created base_sha
@@ -467,6 +633,7 @@ do_uninstall() {
       say "Entrada quitada de $policy"
       if [ "$created" = "1" ] && [ "$(policy_is_empty "$policy")" = "yes" ]; then
         rm -f "$policy"
+        rmdir "$(dirname "$policy")" 2>/dev/null || true
         say "Fichero creado por el instalador: eliminado"
       fi
     fi
@@ -477,7 +644,11 @@ do_uninstall() {
     rmdir "$APP_DIR" 2>/dev/null || true
   fi
   say ""
-  say "Reinicia el navegador y quita Extension Manager desde about:addons."
+  if [ "$PURGE" -eq 1 ]; then
+    purge_addon "$gid"
+  else
+    say "Reinicia el navegador y quita Extension Manager desde about:addons."
+  fi
 }
 
 do_refresh() {
@@ -486,7 +657,7 @@ do_refresh() {
 }
 
 do_install() {
-  local browsers dir bver policy base diverted created just_diverted
+  local browsers dir bver bname appver detail policy base diverted created just_diverted
   local meta
   local -a browser_targets=()
   POLICY_TARGETS=()
@@ -509,7 +680,14 @@ do_install() {
   fi
 
   mapfile -t browsers < <(detect_browsers)
-  [ "${#browsers[@]}" -gt 0 ] || die "no he detectado ningún navegador Gecko nativo"
+  if [ "${#browsers[@]}" -eq 0 ]; then
+    if [ -d "$(rootpath /snap/firefox/current)" ] || [ -d "$(rootpath /var/lib/flatpak/app/org.mozilla.firefox)" ]; then
+      die "no he detectado ningún navegador Gecko nativo.
+      Hay un Firefox de Snap o Flatpak, y esas versiones no admiten este método.
+      Instala el paquete .deb de Mozilla, Debian/Ubuntu o el tarball oficial."
+    fi
+    die "no he detectado ningún navegador Gecko nativo"
+  fi
 
   if [ "$DRY_RUN" -eq 0 ]; then
     install -d -m 0755 "$APP_DIR"
@@ -542,13 +720,17 @@ PY
       diverted=0
       created=0
     else
-      bver=$(browser_version "$dir")
+      bver=$(gecko_version "$dir")
       if [ -z "$bver" ]; then
         warn "no puedo leer la versión de $dir; lo salto"
         continue
       fi
       if ! version_ge "$bver" "140.0"; then
-        warn "$(basename "$dir") $bver es anterior a 140; lo salto"
+        bname=$(browser_name "$dir")
+        appver=$(browser_version "$dir")
+        detail=""
+        [ -n "$appver" ] && [ "$appver" != "$bver" ] && detail=" (la app se llama $appver)"
+        warn "$bname usa el motor Gecko $bver$detail y hace falta 140 o superior; lo salto"
         continue
       fi
       policy="$dir/distribution/policies.json"
@@ -619,6 +801,7 @@ C_RESET=""; C_BOLD=""; C_DIM=""; C_REV=""
 C_GREEN=""; C_YELLOW=""; C_RED=""; C_CYAN=""; C_BORDER=""
 UTF8=1
 W=66
+H_LINES=24
 COMPACT=0
 TUI_ACTIVE=0
 TUI_KIND="none"
@@ -665,6 +848,19 @@ setup_width() {
   return 0
 }
 
+setup_height() {
+  local rows=${LINES:-}
+  case "$rows" in
+    ''|*[!0-9]*) rows=$(tput lines 2>/dev/null || echo 24) ;;
+  esac
+  case "$rows" in
+    ''|*[!0-9]*) rows=24 ;;
+  esac
+  [ "$rows" -lt 12 ] && rows=12
+  H_LINES=$rows
+  return 0
+}
+
 repeat() {
   local c=$1 n=$2 out=""
   while [ "$n" -gt 0 ]; do out+=$c; n=$((n - 1)); done
@@ -680,6 +876,18 @@ shorten() {
     printf '…%s' "${s: -$((max - 1))}"
   else
     printf '~%s' "${s: -$((max - 1))}"
+  fi
+}
+
+shorten_head() { # como shorten, pero corta el final (para listas ordenadas)
+  local s=$1 max=${2:-40}
+  [ "$max" -lt 8 ] && max=8
+  if [ "${#s}" -le "$max" ]; then
+    printf '%s' "$s"
+  elif [ "$UTF8" -eq 1 ]; then
+    printf '%s…' "${s:0:$((max - 1))}"
+  else
+    printf '%s~' "${s:0:$((max - 1))}"
   fi
 }
 
@@ -764,15 +972,21 @@ tui_collect() {
   setup_width
   local -a bl=() names=()
   mapfile -t bl < <(detect_browsers)
-  local b name ver
+  local b name ver app
   for b in "${bl[@]}"; do
     name=$(browser_name "$b")
-    ver=$(browser_version "$b")
-    names+=("$name $ver")
+    app=$(browser_version "$b")
+    ver=$(gecko_version "$b")
+    app=${app%%@*} # Floorp publica su versión como 12.21.2@160.0.1
+    if [ -n "$ver" ] && [ -n "$app" ] && [ "$app" != "$ver" ]; then
+      names+=("$name $app · Gecko $ver")
+    else
+      names+=("$name ${ver:-—}")
+    fi
   done
   if [ "${#names[@]}" -gt 0 ]; then
-    local IFS=', '
-    TUI_BROWSERS="${names[*]}"
+    TUI_BROWSERS=$(printf '%s, ' "${names[@]}")
+    TUI_BROWSERS=${TUI_BROWSERS%, }
   else
     TUI_BROWSERS="—"
   fi
@@ -825,9 +1039,9 @@ tui_draw() {
   rowc "$C_BOLD" "EXTENSION MANAGER · instalador $INSTALLER_REV"
   row ""
   rowc "$TUI_COLOR" "$TUI_SYMBOL $TUI_STATUS"
-  rowc "$C_DIM" "Navegador  $(shorten "$TUI_BROWSERS" $((W - 14)))"
-  rowc "$C_DIM" "Política   $(shorten "$TUI_POLICY" $((W - 14)))"
-  rowc "$C_DIM" "XPI        $(shorten "$TUI_XPI" $((W - 14)))"
+  rowc "$C_DIM" "Navegador  $(shorten_head "$TUI_BROWSERS" $((W - 15)))"
+  rowc "$C_DIM" "Política   $(shorten "$TUI_POLICY" $((W - 15)))"
+  rowc "$C_DIM" "XPI        $(shorten "$TUI_XPI" $((W - 15)))"
   row ""
   box_sep
   local i
@@ -919,10 +1133,16 @@ tui_post_install() {
     "$OK Estado guardado" \
     "" \
     "Siguientes pasos" \
-    "1. Cierra el navegador por completo." \
-    "2. Ábrelo y revisa about:policies." \
-    "3. Comprueba about:addons y un interruptor." \
-    "4. Iconos: Gestión → «Official icons» (permiso de AMO)."
+    "1. Cierra el navegador del todo." \
+    "2. Vuelve a abrirlo." \
+    "3. En la barra de direcciones (donde escribes" \
+    "   las webs) escribe about:policies y pulsa Enter." \
+    "   Debe aparecer ExtensionSettings y su nombre." \
+    "4. Escribe about:addons en esa misma barra:" \
+    "   verás Extension Manager y su versión." \
+    "5. Abre su panel y prueba un interruptor." \
+    "6. Iconos: Management (Gestión) → «Official icons»." \
+    "   Pide permiso a la tienda de Mozilla (AMO)."
 }
 
 tui_install() {
@@ -942,16 +1162,56 @@ tui_uninstall() {
     return 0
   fi
   if ! tui_confirm "Desinstalar" \
-    "Se quitará la política y el XPI." \
-    "El addon seguirá instalado hasta que lo quites en about:addons."; then
+    "Se quitará el permiso del navegador y el archivo" \
+    "de la extensión que guarda este instalador."; then
     return 0
   fi
-  if tui_run "Desinstalando" do_uninstall; then
-    tui_message "Desinstalación completada" \
-      "$OK Política restaurada desde el paquete" \
-      "$OK XPI y estado eliminados" \
-      "" \
-      "Reinicia el navegador y quita Extension Manager desde about:addons."
+  local purge=0 old ok=0 gid="" rest=0
+  if [ -f "$STATE" ]; then
+    gid=$(state_get id 2>/dev/null || true)
+  fi
+  if tui_confirm "Quitar también la extensión" \
+    "Se borrará del navegador, como si pulsaras Quitar" \
+    "en la página de extensiones (about:addons)." \
+    "Sus reglas y ajustes se pierden." \
+    "" \
+    "Cierra el navegador antes de aceptar."; then
+    purge=1
+  fi
+  old=$PURGE
+  PURGE=$purge
+  if tui_run "Desinstalando" do_uninstall; then ok=1; fi
+  PURGE=$old
+  if [ "$ok" -eq 1 ]; then
+    if [ "$purge" -eq 1 ]; then
+      if [ -n "$gid" ]; then
+        rest=$(profile_addons "$PROFILE_HOME" "$gid" | wc -l | tr -d ' ')
+      fi
+      if [ "$rest" -eq 0 ]; then
+        tui_message "Desinstalación completada" \
+          "$OK Permiso del navegador restaurado" \
+          "$OK Archivo del sistema eliminado" \
+          "$OK Extensión quitada del navegador" \
+          "" \
+          "Reinicia el navegador y ya no aparecerá."
+      else
+        tui_message "Desinstalación completada" \
+          "$OK Permiso del navegador restaurado" \
+          "$OK Archivo del sistema eliminado" \
+          "$WARN Queda en un perfil con el navegador abierto" \
+          "" \
+          "Cierra el navegador y repite la opción 4," \
+          "o quítala en about:addons (la página de extensiones)."
+      fi
+    else
+      tui_message "Desinstalación completada" \
+        "$OK Permiso del navegador restaurado" \
+        "$OK Archivo del sistema eliminado" \
+        "" \
+        "Reinicia el navegador." \
+        "La extensión sigue instalada: quítala en la página" \
+        "de extensiones (about:addons) o repite la opción 4."
+    fi
   fi
 }
 
@@ -1008,17 +1268,98 @@ tui_check() {
   read -rsn1 _ || true
 }
 
+wrap_file() { # $1 = fichero, $2 = ancho; respeta la indentación al partir
+  local line indent body cut head
+  local width=$2
+  while IFS= read -r line || [ -n "$line" ]; do
+    if [ "${#line}" -le "$width" ] || [ -z "${line// /}" ]; then
+      printf '%s\n' "$line"
+      continue
+    fi
+    indent=${line%%[! ]*}
+    body=${line#"$indent"}
+    while [ $(( ${#indent} + ${#body} )) -gt "$width" ]; do
+      cut=${body:0:$((width - ${#indent}))}
+      [ -n "$cut" ] || { printf '%s%s\n' "$indent" "$body"; break; }
+      head=${cut% *}
+      if [ "$head" = "$cut" ]; then
+        printf '%s%s\n' "$indent" "$cut"
+        body=${body:${#cut}}
+      else
+        printf '%s%s\n' "$indent" "$head"
+        body=${body:$(( ${#head} + 1 ))}
+      fi
+    done
+    printf '%s%s\n' "$indent" "$body"
+  done < "$1"
+}
+
+tui_view() { # $1 = título, $2 = fichero de texto
+  local title=$1 file=$2 wrap view top=0 i
+  local -a lines=()
+  setup_width
+  setup_height
+  wrap=$((W - 4))
+  [ "$wrap" -lt 24 ] && wrap=24
+  mapfile -t lines < <(wrap_file "$file" "$wrap")
+  local total=${#lines[@]}
+  if [ "$COMPACT" -eq 1 ]; then
+    view=$((H_LINES - 4))
+  else
+    view=$((H_LINES - 7))
+  fi
+  [ "$view" -lt 4 ] && view=4
+  if [ "$total" -lt "$view" ]; then view=$total; fi
+  [ "$view" -lt 1 ] && view=1
+  while :; do
+    printf '\033[H\033[J'
+    box_top
+    rowc "$C_BOLD" "$title"
+    box_sep
+    for ((i = top; i < top + view; i++)); do
+      if [ "$i" -lt "$total" ]; then
+        row "${lines[$i]}"
+      else
+        row ""
+      fi
+    done
+    box_sep
+    rowc "$C_DIM" "$ARROW mover   Espacio página   q volver"
+    box_bot
+    read_key
+    case "$KEY" in
+      up|k)
+        if [ "$top" -gt 0 ]; then top=$((top - 1)); fi
+        ;;
+      down|j)
+        if [ $((top + view)) -lt "$total" ]; then top=$((top + 1)); fi
+        ;;
+      " "|f)
+        top=$((top + view))
+        ;;
+      b)
+        top=$((top - view))
+        ;;
+      g)
+        top=0
+        ;;
+      G)
+        top=$((total - view))
+        ;;
+      quit|esc|enter|left)
+        break
+        ;;
+    esac
+    if [ "$top" -gt $((total - view)) ]; then top=$((total - view)); fi
+    if [ "$top" -lt 0 ]; then top=0; fi
+  done
+}
+
 tui_help() {
   local f
   f=$(mktemp)
   help_text >"$f"
-  if command -v less >/dev/null 2>&1; then
-    less -R "$f"
-  else
-    cat "$f"
-    printf '\nEnter volver'
-    read -rsn1 _ || true
-  fi
+  tui_view "Ayuda y pasos siguientes" "$f"
   rm -f "$f"
 }
 
@@ -1037,9 +1378,9 @@ tui_action() {
 tui_main() {
   [ -t 0 ] && [ -t 1 ] || die "el menú necesita un terminal interactivo"
   if [ "$ROOT" = "/" ] && [ "$(id -u)" -ne 0 ]; then
-    say "El menú necesita permisos de administrador."
-    say "Ejecuta: sudo bash $SCRIPT"
-    exit 1
+    command -v sudo >/dev/null 2>&1 || die "hace falta sudo para escribir la política"
+    say "Se necesitan permisos de administrador; pidiendo la contraseña…"
+    exec sudo bash "$SCRIPT" "${ORIG_ARGS[@]}"
   fi
   setup_ui
   MENU=("Instalar / reinstalar" "Comprobar estado" "Reparar política" "Desinstalar" "Ayuda y pasos siguientes" "Salir")
@@ -1100,9 +1441,9 @@ if [ "$DRY_RUN" -eq 0 ] && [ "$ROOT" = "/" ] && [ "$(id -u)" -ne 0 ]; then
   case "$MODE" in
     install|uninstall|refresh)
       if [ -n "${SUDO_ASKPASS:-}" ]; then
-        exec sudo -A bash "$SCRIPT" "$@"
+        exec sudo -A bash "$SCRIPT" "${ORIG_ARGS[@]}"
       else
-        exec sudo bash "$SCRIPT" "$@"
+        exec sudo bash "$SCRIPT" "${ORIG_ARGS[@]}"
       fi
       ;;
   esac

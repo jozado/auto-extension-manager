@@ -7,8 +7,11 @@ escenario y sistema operativo.
 ## Requisitos
 
 - Linux con `dpkg` (Debian, Ubuntu, Linux Mint y derivadas).
-- **LibreWolf, Firefox, Firefox ESR, Waterfox o Floorp 140 o superior**, instalado como paquete o
-  tarball (no snap, no flatpak, no AppImage).
+- **LibreWolf, Firefox, Firefox ESR, Waterfox o Floorp** con el motor de Firefox **140 o
+  superior**, instalado con el paquete de Debian/Ubuntu o descargado de la web del navegador
+  (no snap, no flatpak, no AppImage). En Waterfox y Floorp el número de versión que se ve no es el
+  del motor (por ejemplo, Floorp 12.21 usa Firefox 160); el instalador comprueba el motor real y
+  avisa si es demasiado antiguo.
 - `python3` (viene de serie en Debian/Ubuntu).
 - Permisos de administrador (`sudo`).
 
@@ -19,9 +22,9 @@ extensión se instala pero los interruptores fallan. No hay forma de evitar este
 ## Instalar
 
 ```sh
-unzip extension-manager-linux-0.6.5.1-r2.zip
-cd extension-manager-linux-0.6.5.1-r2
-sudo bash extension-manager.sh
+unzip extension-manager-linux-0.6.5.1-r3.zip
+cd extension-manager-linux-0.6.5.1-r3
+bash extension-manager.sh
 ```
 
 Se abre un menú:
@@ -36,6 +39,10 @@ Se abre un menú:
 ```
 
 - Flechas o `j`/`k` para moverte, `Enter` para elegir, números como atajo y `q` para salir.
+- No hace falta escribir `sudo` delante: si no eres administrador, el propio instalador pide la
+  contraseña en la terminal y sigue.
+- La ayuda (opción 5) se abre a pantalla completa: `↑↓` para moverte, `Espacio` para pasar página y
+  `q` para volver al menú.
 - El menú detecta los navegadores, enseña el estado y solo pide confirmación antes de reinstalar o
   desinstalar.
 - Si el terminal es estrecho, se compacta; si no hay terminal, usa el modo texto de abajo.
@@ -70,7 +77,7 @@ fusionar ahí.
 
 ## Actualizar
 
-1. Descarga el zip nuevo y ejecuta `sudo bash extension-manager.sh`.
+1. Descarga el zip nuevo y ejecuta `bash extension-manager.sh`.
 2. Elige **Instalar / reinstalar** y reinicia el navegador.
 
 La política no hay que tocarla: la entrada sobrevive a las actualizaciones del navegador gracias a
@@ -83,12 +90,16 @@ sudo bash extension-manager.sh --refresh
 
 ## Desinstalar
 
-En el menú, opción **4** (o `sudo bash extension-manager.sh --uninstall`). Después:
+En el menú, opción **4** (o `sudo bash extension-manager.sh --uninstall`). El instalador quita el
+permiso del navegador y el archivo de la extensión y, después, te pregunta si quieres quitarla
+también del navegador. Si aceptas:
 
-1. Reinicia el navegador.
-2. Quita **Extension Manager** desde `about:addons`.
+1. Se borra de los perfiles de LibreWolf/Firefox con el navegador cerrado.
+2. Al reiniciar, desaparece de la lista de extensiones.
 
-El desinstalador restaura el fichero original del paquete.
+Las reglas y ajustes guardados en la extensión se pierden, igual que si la quitaras a mano. Si el
+navegador estaba abierto, no se toca ese perfil: ciérralo y repite la opción 4, o quítala en
+`about:addons`. El instalador restaura el fichero de políticas original del paquete.
 
 ## Modo texto (scripts)
 
@@ -97,6 +108,7 @@ bash extension-manager.sh --check
 sudo bash extension-manager.sh --install
 sudo bash extension-manager.sh --refresh
 sudo bash extension-manager.sh --uninstall
+sudo bash extension-manager.sh --uninstall --purge   # quita también la extensión del navegador
 sudo bash extension-manager.sh --dry-run
 bash extension-manager.sh --help
 ```
@@ -111,6 +123,7 @@ bash extension-manager.sh --help
 ## Seguridad y licencia
 
 - El instalador **no usa red**: solo lee y escribe ficheros locales.
-- El zip incluye el código fuente en `fuente/` para cumplir la AGPL-3.0.
+- El zip lleva el XPI firmado, `extension-manager.sh`, este LEEME y `LICENSE`. El código completo
+  está en <https://github.com/jozado/auto-extension-manager> (AGPL-3.0); no viaja dentro del zip.
 - Licencia **AGPL-3.0**, fork de JasonGrass/auto-extension-manager. Se conserva `LICENSE` y la
   atribución original.

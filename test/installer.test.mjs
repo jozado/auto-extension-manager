@@ -7,6 +7,7 @@ import {
   mkdtempSync,
   readFileSync,
   rmSync,
+  symlinkSync,
   writeFileSync,
 } from "node:fs"
 import { tmpdir } from "node:os"
@@ -47,11 +48,12 @@ with zipfile.ZipFile(path, "w") as z:
   return path
 }
 
-function addBrowser(root, relative, version, { policy = DEFAULT_POLICY } = {}) {
+function addBrowser(root, relative, version, { policy = DEFAULT_POLICY, name = "Test", engine } = {}) {
   const dir = join(root, relative)
   mkdirSync(join(dir, "browser"), { recursive: true })
   mkdirSync(join(dir, "distribution"), { recursive: true })
-  writeFileSync(join(dir, "application.ini"), `[App]\nName=Test\nVersion=${version}\n`)
+  writeFileSync(join(dir, "application.ini"), `[App]\nName=${name}\nVersion=${version}\n`)
+  if (engine) writeFileSync(join(dir, "platform.ini"), `[Build]\nMilestone=${engine}\n`)
   writeFileSync(join(dir, "browser/omni.ja"), "")
   if (policy !== null) {
     writeFileSync(join(dir, "distribution/policies.json"), policy)
@@ -67,8 +69,20 @@ function fixture(t, options = {}) {
   return { root, dir, xpi, policy: join(dir, "distribution/policies.json") }
 }
 
-function run(root, args) {
-  return spawnSync("bash", [SCRIPT, "--root", root, ...args], { encoding: "utf8" })
+function run(root, args, env = {}) {
+  return spawnSync("bash", [SCRIPT, "--root", root, ...args], {
+    encoding: "utf8",
+    env: { ...process.env, ...env },
+  })
+}
+
+function addProfile(root, home, relative) {
+  const profile = join(root, home, relative)
+  const dir = join(profile, "extensions")
+  mkdirSync(dir, { recursive: true })
+  const xpi = join(dir, `${ID}.xpi`)
+  writeFileSync(xpi, "fake")
+  return { profile, xpi }
 }
 
 function readPolicy(path) {
@@ -156,6 +170,7 @@ test("crea el fichero de un navegador sin política y lo borra al desinstalar", 
 
   assert.equal(run(root, ["--uninstall"]).status, 0)
   assert.equal(existsSync(floorpPolicy), false)
+  assert.equal(existsSync(join(floorp, "distribution")), false)
 })
 
 test("un JSON roto aborta sin tocar el fichero", (t) => {
@@ -166,12 +181,76 @@ test("un JSON roto aborta sin tocar el fichero", (t) => {
   assert.equal(readFileSync(policy, "utf8"), "{roto")
 })
 
-test("salta navegadores anteriores a 140", (t) => {
+test("salta navegadores con motor anterior a 140", (t) => {
   const { root, xpi, policy } = fixture(t, { version: "128.0" })
   const result = run(root, ["--xpi", xpi])
   assert.equal(result.status, 1)
-  assert.match(result.stderr, /anterior a 140/)
+  assert.match(result.stderr, /motor Gecko 128\.0.*140 o superior/)
   assert.equal(entryOf(policy), undefined)
+})
+
+test("usa la versión del motor (platform.ini), no la de la app", (t) => {
+  const { root, xpi } = fixture(t)
+  const floorp = addBrowser(root, "usr/lib/floorp", "12.21.2@160.0.1", {
+    policy: null,
+    name: "Floorp",
+    engine: "160.0.1",
+  })
+  const result = run(root, ["--xpi", xpi])
+  assert.equal(result.status, 0, result.stderr)
+  assert.equal(
+    entryOf(join(floorp, "distribution/policies.json")).installation_mode,
+    "normal_installed",
+  )
+})
+
+test("salta un fork cuyo motor es anterior a 140 aunque la app parezca nueva", (t) => {
+  const { root, xpi } = fixture(t)
+  addBrowser(root, "usr/lib/floorp", "12.0", { policy: null, name: "Floorp", engine: "128.0" })
+  const result = run(root, ["--xpi", xpi])
+  assert.equal(result.status, 0, result.stderr)
+  assert.match(result.stderr, /Floorp usa el motor Gecko 128\.0/)
+})
+
+test("detecta un tarball extraído en un nivel de más", (t) => {
+  const { root, xpi } = fixture(t)
+  addBrowser(root, "opt/firefox/firefox", "141.0")
+  const result = run(root, ["--xpi", xpi])
+  assert.equal(result.status, 0, result.stderr)
+  assert.equal(
+    entryOf(join(root, "opt/firefox/firefox/distribution/policies.json")).installation_mode,
+    "normal_installed",
+  )
+})
+
+test("no cuenta dos veces el enlace firefox -> floorp", (t) => {
+  const { root, xpi } = fixture(t)
+  const floorp = addBrowser(root, "usr/lib/floorp", "12.21.2", { policy: null, name: "Floorp", engine: "160.0.1" })
+  symlinkSync("floorp", join(root, "usr/lib/floorp/firefox"))
+
+  const result = run(root, ["--xpi", xpi])
+  assert.equal(result.status, 0, result.stderr)
+  const state = JSON.parse(
+    readFileSync(join(root, "usr/local/share/extension-manager/state.json"), "utf8"),
+  )
+  assert.deepEqual(
+    state.targets.map((target) => target.policy).sort(),
+    [
+      join(root, "usr/share/librewolf/distribution/policies.json"),
+      join(floorp, "distribution/policies.json"),
+    ].sort(),
+  )
+})
+
+test("si no hay navegadores nativos, explica Snap y Flatpak", (t) => {
+  const root = mkdtempSync(join(tmpdir(), "em-installer-"))
+  t.after(() => rmSync(root, { recursive: true, force: true }))
+  mkdirSync(join(root, "snap/firefox/current"), { recursive: true })
+  const xpi = makeXpi(root)
+
+  const result = run(root, ["--xpi", xpi])
+  assert.equal(result.status, 1)
+  assert.match(result.stderr, /Snap o Flatpak/)
 })
 
 test("con /etc presente aborta, salvo con --system", (t) => {
@@ -212,4 +291,62 @@ test("el menú TUI arranca, muestra la comprobación y sale con q", (t) => {
   assert.equal(result.status, 0, result.stderr)
   assert.match(result.stdout, /EXTENSION MANAGER/)
   assert.match(result.stdout, /Comprobación/)
+})
+
+test("--purge quita la copia del perfil si el navegador está cerrado", (t) => {
+  const { root, xpi } = fixture(t)
+  const home = "/home/tester"
+  const { xpi: profileXpi } = addProfile(root, home, ".librewolf/abc.default")
+  assert.equal(run(root, ["--xpi", xpi], { HOME: home }).status, 0)
+
+  const result = run(root, ["--purge"], { HOME: home })
+  assert.equal(result.status, 0, result.stderr)
+  assert.equal(existsSync(profileXpi), false)
+  assert.match(result.stdout, /Extensión quitada/)
+})
+
+test("--uninstall sin --purge deja la extensión en el perfil", (t) => {
+  const { root, xpi } = fixture(t)
+  const home = "/home/tester"
+  const { xpi: profileXpi } = addProfile(root, home, ".librewolf/abc.default")
+  assert.equal(run(root, ["--xpi", xpi], { HOME: home }).status, 0)
+
+  const result = run(root, ["--uninstall"], { HOME: home })
+  assert.equal(result.status, 0, result.stderr)
+  assert.equal(existsSync(profileXpi), true)
+  assert.match(result.stdout, /about:addons/)
+})
+
+test("--purge respeta un perfil con el navegador abierto", (t) => {
+  const { root, xpi } = fixture(t)
+  const home = "/home/tester"
+  const { profile, xpi: profileXpi } = addProfile(root, home, ".librewolf/abc.default")
+  symlinkSync(`127.0.0.1:+${process.pid}`, join(profile, "lock"))
+  assert.equal(run(root, ["--xpi", xpi], { HOME: home }).status, 0)
+
+  const result = run(root, ["--purge"], { HOME: home })
+  assert.equal(result.status, 0, result.stderr)
+  assert.equal(existsSync(profileXpi), true)
+  assert.match(result.stderr, /navegador está abierto/)
+  assert.match(result.stdout, /Cierra el navegador/)
+})
+
+test("la ayuda usa el visor con pie y sin paginador", (t) => {
+  if (spawnSync("script", ["-V"]).status !== 0) {
+    t.skip("script (util-linux) no disponible")
+    return
+  }
+  const { root, xpi } = fixture(t)
+  assert.equal(run(root, ["--xpi", xpi]).status, 0)
+
+  const result = spawnSync(
+    "script",
+    ["-qec", `bash ${SCRIPT} --tui --root ${root} --xpi ${xpi}`, "/dev/null"],
+    { input: "5Gqq", encoding: "utf8", timeout: 20000 },
+  )
+  assert.equal(result.status, 0, result.stderr)
+  assert.match(result.stdout, /Ayuda y pasos siguientes/)
+  assert.match(result.stdout, /QUÉ ES ESTO/)
+  assert.match(result.stdout, /q volver/)
+  assert.doesNotMatch(result.stdout, /\(END\)/)
 })

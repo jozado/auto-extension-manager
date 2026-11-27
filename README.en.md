@@ -2,9 +2,9 @@
 
 # Extension Manager
 
-> **Fork with a Firefox/LibreWolf port.** Linux installation in [README.es.md](README.es.md).
+> **Fork with a Firefox/LibreWolf port.** Main README (Spanish): [README.md](README.md) · Linux install: [packaging/linux/LEEME.md](packaging/linux/LEEME.md).
 
-[![release](https://img.shields.io/github/v/release/JasonGrass/auto-extension-manager?style=for-the-badge)](https://github.com/JasonGrass/auto-extension-manager/releases)
+[![release](https://img.shields.io/github/v/release/jozado/auto-extension-manager?style=for-the-badge)](https://github.com/jozado/auto-extension-manager/releases/latest)
 
 [![chrome-web-store](https://img.shields.io/chrome-web-store/v/efajbgpnlnobnkgdcgcnclngeolnmggp?style=for-the-badge)](https://chrome.google.com/webstore/detail/extension-manager/efajbgpnlnobnkgdcgcnclngeolnmggp)
 [![users](https://img.shields.io/chrome-web-store/users/efajbgpnlnobnkgdcgcnclngeolnmggp.svg?style=for-the-badge)](https://chrome.google.com/webstore/detail/extension-manager/efajbgpnlnobnkgdcgcnclngeolnmggp)

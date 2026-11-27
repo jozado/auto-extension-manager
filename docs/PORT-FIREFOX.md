@@ -56,6 +56,34 @@ Rutas habituales:
 Snap, Flatpak y AppImage quedan fuera: su instalación es de solo lectura y el Flatpak no ve `/etc`
 (usa una extensión `systemconfig` propia).
 
+### Rutas comprobadas (26 nov 2026)
+
+El instalador no lleva una lista de rutas por navegador: busca carpetas con `application.ini` y
+`browser/omni.ja` en `/usr/lib`, `/usr/lib64`, `/usr/share` y `/opt`, hasta dos niveles, y descarta
+duplicados por ruta real (Floorp trae `/usr/lib/floorp/firefox -> floorp`). Comprobado con los
+paquetes reales (`dpkg-deb -c`), sin instalar nada:
+
+| Paquete | Versión | Instalación | Política |
+|---|---|---|---|
+| LibreWolf (deb) | 161.0-1 | `/usr/share/librewolf/` | ya existe; se desvía |
+| Firefox ESR (Debian 13) | 153.5.1esr | `/usr/lib/firefox-esr/` | no existe; se crea |
+| Waterfox (deb de OBS) | 6.7.9 | `/usr/lib/waterfox/` | no existe; se crea |
+| Floorp (deb) | 12.21.2 | `/usr/lib/floorp/` | no existe; se crea |
+
+Los tres se instalaron de verdad el 26 nov 2026: con un perfil limpio, `extensions.json` quedó con
+`extension-manager@pepe.local` `active: true` y `sourceURI: file:///usr/local/share/extension-manager/…`;
+después se purgaron y `--refresh` devolvió el estado a LibreWolf.
+
+En Debian, `/usr/lib/firefox-esr/distribution` es un enlace a `/usr/share/firefox-esr/distribution`:
+el fichero se crea ahí y se borra al desinstalar. Ninguno de esos paquetes trae `policies.json`, así
+que no hace falta `dpkg-divert` (solo LibreWolf lo trae).
+
+**Versión que se comprueba.** La de la app no sirve en los forks: Floorp declara
+`Version=12.21.2@160.0.1` y Waterfox 6.5 (basado en ESR 128) declaraba `6.5.x`. El instalador lee
+`platform.ini → [Build] Milestone` (el motor real: 160.0.1, 153.8.0, 161.0) y solo usa
+`application.ini` si ese fichero no existe. Un fork con motor < 140 se salta con un aviso claro en
+vez de escribir una política que el navegador no podría usar (`management.setEnabled` exige 140).
+
 ## 3. Actualizaciones del navegador: `dpkg-divert`
 
 El `policies.json` de LibreWolf **no es un conffile**: una actualización del paquete lo reemplaza sin
@@ -83,6 +111,15 @@ sudo bash packaging/linux/extension-manager.sh   # menú
 sudo bash packaging/linux/extension-manager.sh --check
 ```
 
+### Desinstalar
+
+El menú (opción 4) quita la entrada de la política y el XPI del sistema. Con `--purge`, o aceptando
+la segunda pregunta del menú, borra también la copia que Firefox guarda en
+`<perfil>/extensions/extension-manager@pepe.local.xpi` (o el directorio del mismo nombre si está
+desempaquetada), solo en perfiles cuyo `lock` indica que el navegador está cerrado. Es el
+equivalente a pulsar «Quitar» en `about:addons`, así que se pierden las reglas y ajustes guardados.
+No se edita `extensions.json`: el navegador lo reconcilia al arrancar.
+
 ## 4. Compilar, firmar y publicar
 
 ```sh
@@ -97,7 +134,7 @@ Publicar una versión:
 
 1. Subir `version` en `package.json` (la misma versión no se reinstala).
 2. `npm run build:firefox`.
-3. `rm -f amo-sources.zip && zip -qr amo-sources.zip src utils test docs packaging webpack.config.js tsconfig.json package.json package-lock.json README.md README.en.md README.es.md LICENSE`.
+3. `rm -f amo-sources.zip && zip -qr amo-sources.zip src utils test docs packaging webpack.config.js tsconfig.json package.json package-lock.json README.md README.en.md README.es.md README.zh.md LICENSE -x 'docs/img/*'`.
 4. Firmar en AMO, canal *unlisted*:
 
    ```sh
@@ -107,9 +144,9 @@ Publicar una versión:
    ```
 
 5. Copiar el XPI firmado a `extension-manager-firefox.xpi` y empaquetar el zip para Linux con
-   `npm run pack:linux`. Si solo cambia el instalador (como r2), usa
-   `INSTALLER_REV=r2 npm run pack:linux`: el XPI no se vuelve a firmar y el zip se llama
-   `extension-manager-linux-<versión>-r2.zip`.
+   `npm run pack:linux`. Si solo cambia el instalador (como r3), usa
+   `INSTALLER_REV=r3 npm run pack:linux`: el XPI no se vuelve a firmar y el zip se llama
+   `extension-manager-linux-<versión>-r3.zip`.
 
 `npm run pack:firefox` existe, pero **no** se usa: empaquetaría `build/` sin firmar. Las credenciales
 de AMO van en `.amo-api`, que no se versiona; el revisor necesita `amo-sources.zip` porque el código
@@ -134,7 +171,8 @@ sale minificado.
 | `src/storage/sync/options-storage.js` | Cola de escritura y errores propagados |
 | `test/largeSyncResilience.test.mjs` | Regresión del guardado |
 | `packaging/linux/` | Menú TUI: instalar, comprobar, reparar y desinstalar |
-| `utils/pack.linux.sh` | Zip para compartir (XPI + instalador + fuente), con `INSTALLER_REV` opcional |
+| `utils/pack.linux.sh` | Zip para compartir (XPI + instalador + LEEME + licencia), con `INSTALLER_REV` opcional |
+| `README.md`, `docs/img/`, `README.zh.md` | Página principal en español con 15 capturas; el README chino original se conserva aparte |
 
 ## 6. Limitaciones
 
